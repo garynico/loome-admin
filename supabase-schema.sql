@@ -63,6 +63,10 @@ CREATE TABLE bookings (
   custom_price INTEGER,
   dp_amount INTEGER NOT NULL DEFAULT 0,
   customer_package_id UUID REFERENCES customer_packages(id) ON DELETE SET NULL,
+  -- Every package this booking consumed a session from (a visit can use
+  -- several packages, one per covered service). customer_package_id mirrors
+  -- the first entry, like service_id / service_ids.
+  customer_package_ids UUID[] NOT NULL DEFAULT '{}',
   -- Set when a brand-new package was purchased as part of this same order
   -- (e.g. buying a package and booking an unrelated single service in one
   -- visit). Distinct from customer_package_id, which means this booking's
@@ -80,6 +84,7 @@ CREATE TABLE bookings (
 CREATE INDEX idx_bookings_date ON bookings(date);
 CREATE INDEX idx_bookings_customer_id ON bookings(customer_id);
 CREATE INDEX idx_bookings_customer_package_id ON bookings(customer_package_id);
+CREATE INDEX idx_bookings_customer_package_ids ON bookings USING GIN (customer_package_ids);
 CREATE INDEX idx_bookings_linked_package_id ON bookings(linked_package_id);
 CREATE INDEX idx_customers_name ON customers(name);
 CREATE INDEX idx_customers_phone ON customers(phone);

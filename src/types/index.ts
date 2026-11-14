@@ -55,6 +55,7 @@ export interface Booking {
   custom_price: number | null
   dp_amount: number
   customer_package_id: string | null
+  customer_package_ids: string[] | null
   linked_package_id: string | null
   date: string | null
   time: string | null

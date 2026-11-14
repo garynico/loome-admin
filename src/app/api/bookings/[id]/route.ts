@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { bookingPackageIds, parsePackageIds } from '@/lib/packages'
 
 async function attachServices(booking: Record<string, unknown>) {
   const ids = (booking.service_ids as string[] | null) ?? (booking.service_id ? [booking.service_id as string] : [])
@@ -24,7 +25,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const body = await req.json()
-  const { status, notes, date, time, service_ids, service_id, duration_minutes, custom_price, dp_amount, customer_package_id } = body
+  const { status, notes, date, time, service_ids, service_id, duration_minutes, custom_price, dp_amount } = body
+  const packageIds = parsePackageIds(body)
 
   const updates: Record<string, unknown> = {}
   if (status !== undefined) updates.status = status
@@ -34,7 +36,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (duration_minutes !== undefined) updates.duration_minutes = duration_minutes
   if (custom_price !== undefined) updates.custom_price = custom_price
   if (dp_amount !== undefined) updates.dp_amount = dp_amount
-  if (customer_package_id !== undefined) updates.customer_package_id = customer_package_id || null
+  if (packageIds !== undefined) {
+    updates.customer_package_ids = packageIds
+    updates.customer_package_id = packageIds[0] ?? null
+  }
   if (service_ids !== undefined) {
     const ids: string[] = Array.isArray(service_ids) ? service_ids : []
     updates.service_ids = ids
@@ -46,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   // Fetch current booking before updating
   const { data: current } = await supabase
     .from('bookings')
-    .select('status, customer_package_id')
+    .select('status, customer_package_id, customer_package_ids')
     .eq('id', params.id)
     .single()
 
@@ -59,27 +64,25 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Handle package session changes
+  // Handle package session changes. A non-cancelled booking holds one
+  // session on each of its packages; compare what it held before vs after
+  // this update and apply only the difference per package. This covers
+  // adding/removing packages, cancelling, reconfirming, and any mix of them.
   if (current) {
-    const oldPkgId = current.customer_package_id as string | null
-    const newPkgId = customer_package_id !== undefined ? (customer_package_id || null) : oldPkgId
-    const justCancelled = status === 'cancelled' && current.status !== 'cancelled'
-    const justReconfirmed = status === 'confirmed' && current.status === 'cancelled'
-    const pkgChanged = customer_package_id !== undefined && newPkgId !== oldPkgId
+    const oldIds = bookingPackageIds(current)
+    const newIds = packageIds ?? oldIds
+    const wasHolding = current.status !== 'cancelled'
+    const isHolding = (status ?? current.status) !== 'cancelled'
 
-    const adjustSessions = async (pkgId: string, delta: number) => {
-      await supabase.rpc('adjust_package_sessions', { pkg_id: pkgId, delta })
-    }
+    const deltas = new Map<string, number>()
+    if (wasHolding) for (const pkgId of oldIds) deltas.set(pkgId, (deltas.get(pkgId) ?? 0) - 1)
+    if (isHolding) for (const pkgId of newIds) deltas.set(pkgId, (deltas.get(pkgId) ?? 0) + 1)
 
-    if (pkgChanged) {
-      // Restore session on old package (if booking was active/confirmed)
-      if (oldPkgId && current.status !== 'cancelled') await adjustSessions(oldPkgId, -1)
-      // Deduct session on new package
-      if (newPkgId && current.status !== 'cancelled') await adjustSessions(newPkgId, 1)
-    } else if (oldPkgId) {
-      if (justCancelled) await adjustSessions(oldPkgId, -1)
-      else if (justReconfirmed) await adjustSessions(oldPkgId, 1)
-    }
+    await Promise.all(
+      Array.from(deltas)
+        .filter(([, delta]) => delta !== 0)
+        .map(([pkgId, delta]) => supabase.rpc('adjust_package_sessions', { pkg_id: pkgId, delta }))
+    )
   }
 
   return NextResponse.json(await attachServices(data as Record<string, unknown>))
@@ -88,16 +91,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const { data: current } = await supabase
     .from('bookings')
-    .select('status, customer_package_id')
+    .select('status, customer_package_id, customer_package_ids')
     .eq('id', params.id)
     .single()
 
   const { error } = await supabase.from('bookings').delete().eq('id', params.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Restore package session unless booking was already cancelled (cancel already restored it)
-  if (current && current.customer_package_id && current.status !== 'cancelled') {
-    await supabase.rpc('adjust_package_sessions', { pkg_id: current.customer_package_id, delta: -1 })
+  // Restore package sessions unless booking was already cancelled (cancel already restored them)
+  if (current && current.status !== 'cancelled') {
+    await Promise.all(bookingPackageIds(current).map(pkgId =>
+      supabase.rpc('adjust_package_sessions', { pkg_id: pkgId, delta: -1 })
+    ))
   }
 
   return NextResponse.json({ ok: true })

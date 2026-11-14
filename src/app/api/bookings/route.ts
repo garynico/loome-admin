@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { parsePackageIds } from '@/lib/packages'
 
 async function attachServices(bookings: Record<string, unknown>[]) {
   const allIds = Array.from(new Set(bookings.flatMap(b => (b.service_ids as string[] | null) ?? [])))
@@ -55,7 +56,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'customer_id and at least one service are required' }, { status: 400 })
   }
 
-  const { customer_package_id, linked_package_id } = body
+  const { linked_package_id } = body
+  const packageIds = parsePackageIds(body) ?? []
 
   const { data, error } = await supabase
     .from('bookings')
@@ -69,7 +71,8 @@ export async function POST(req: NextRequest) {
       notes: notes || null,
       custom_price: custom_price ?? null,
       dp_amount: dp_amount ?? 0,
-      customer_package_id: customer_package_id || null,
+      customer_package_id: packageIds[0] ?? null,
+      customer_package_ids: packageIds,
       linked_package_id: linked_package_id || null,
     })
     .select('*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)')
@@ -77,10 +80,10 @@ export async function POST(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Atomically deduct one session from the package
-  if (customer_package_id) {
-    await supabase.rpc('adjust_package_sessions', { pkg_id: customer_package_id, delta: 1 })
-  }
+  // Atomically deduct one session from each package used
+  await Promise.all(packageIds.map(pkgId =>
+    supabase.rpc('adjust_package_sessions', { pkg_id: pkgId, delta: 1 })
+  ))
 
   const [enriched] = await attachServices([data as Record<string, unknown>])
   return NextResponse.json(enriched, { status: 201 })

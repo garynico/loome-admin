@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { bookingPackageIds } from '@/lib/packages'
 
 export async function GET(req: NextRequest) {
   const customerId = req.nextUrl.searchParams.get('customer_id')
@@ -24,14 +25,14 @@ export async function GET(req: NextRequest) {
   if (ids.length > 0) {
     const { data: bookings } = await supabase
       .from('bookings')
-      .select('customer_package_id, date')
-      .in('customer_package_id', ids)
+      .select('customer_package_id, customer_package_ids, date')
+      .overlaps('customer_package_ids', ids)
       .neq('status', 'cancelled')
       .not('date', 'is', null)
       .order('date', { ascending: false })
     for (const b of bookings ?? []) {
-      if (b.customer_package_id && !lastUsedMap[b.customer_package_id]) {
-        lastUsedMap[b.customer_package_id] = b.date
+      for (const pkgId of bookingPackageIds(b)) {
+        if (!lastUsedMap[pkgId]) lastUsedMap[pkgId] = b.date
       }
     }
   }

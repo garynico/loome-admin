@@ -7,6 +7,7 @@ import { id } from 'date-fns/locale'
 import { toPng } from 'html-to-image'
 import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
+import { bookingPackageIds } from '@/lib/packages'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -41,9 +42,8 @@ export default function BookingDetailPage() {
   const [showEditServices, setShowEditServices] = useState(false)
   const [allServices, setAllServices] = useState<Service[]>([])
   const [editServiceIds, setEditServiceIds] = useState<string[]>([])
-  const [editCoveredServiceId, setEditCoveredServiceId] = useState<string | null>(null)
   const [editPackages, setEditPackages] = useState<CustomerPackage[]>([])
-  const [editUsePackageId, setEditUsePackageId] = useState<string | null>(null)
+  const [editUsePackageIds, setEditUsePackageIds] = useState<string[]>([])
   const [savingServices, setSavingServices] = useState(false)
 
   useEffect(() => {
@@ -109,35 +109,65 @@ export default function BookingDetailPage() {
   async function openEditServices() {
     if (!booking) return
     const current = (booking.services?.length ? booking.services : booking.service ? [booking.service] : []).map(s => s.id)
+    const currentPkgIds = bookingPackageIds(booking)
     setEditServiceIds(current)
-    setEditUsePackageId(booking.customer_package_id ?? null)
-    const [svcRes, custPkgRes, curPkgRes] = await Promise.all([
+    setEditUsePackageIds(currentPkgIds)
+    const [svcRes, custPkgRes] = await Promise.all([
       allServices.length === 0 ? fetch('/api/services') : Promise.resolve(null),
-      fetch(`/api/customer-packages?customer_id=${booking.customer_id}&status=active`),
-      booking.customer_package_id ? fetch(`/api/customer-packages/${booking.customer_package_id}`) : Promise.resolve(null),
+      fetch(`/api/customer-packages?customer_id=${booking.customer_id}`),
     ])
     if (svcRes?.ok) setAllServices(await svcRes.json())
     const pkgs: CustomerPackage[] = custPkgRes.ok ? await custPkgRes.json() : []
-    setEditPackages(pkgs)
-    if (curPkgRes?.ok) {
-      const pkg = await curPkgRes.json()
-      setEditCoveredServiceId(pkg.service_id ?? null)
-    } else {
-      setEditCoveredServiceId(null)
-    }
+    // Active packages, plus the ones this booking already uses even if that
+    // used up their last session (status 'completed') so they can still be
+    // seen and deselected here.
+    setEditPackages(pkgs.filter(cp => cp.status === 'active' || currentPkgIds.includes(cp.id)))
     setShowEditServices(true)
+  }
+
+  const editCoveredServiceIds = new Set(
+    editPackages
+      .filter(cp => editUsePackageIds.includes(cp.id))
+      .map(cp => cp.service_id)
+      .filter((x): x is string => !!x)
+  )
+  const editTotal = allServices
+    .filter(s => editServiceIds.includes(s.id))
+    .reduce((sum, s) => sum + (editCoveredServiceIds.has(s.id) ? 0 : s.price), 0)
+
+  function toggleEditPackage(cp: CustomerPackage) {
+    if (editUsePackageIds.includes(cp.id)) {
+      setEditUsePackageIds(prev => prev.filter(pid => pid !== cp.id))
+      return
+    }
+    // One package per service — a second package for the same service swaps in
+    const sameServiceIds = cp.service_id
+      ? editPackages.filter(other => other.id !== cp.id && other.service_id === cp.service_id).map(other => other.id)
+      : []
+    setEditUsePackageIds(prev => [...prev.filter(pid => !sameServiceIds.includes(pid)), cp.id])
+    if (cp.service_id && !editServiceIds.includes(cp.service_id)) {
+      setEditServiceIds(prev => [...prev, cp.service_id!])
+    }
+  }
+
+  function toggleEditService(serviceId: string) {
+    if (editServiceIds.includes(serviceId)) {
+      setEditServiceIds(prev => prev.filter(x => x !== serviceId))
+      // drop any package that was covering the removed service
+      const coveringIds = editPackages.filter(cp => cp.service_id === serviceId).map(cp => cp.id)
+      setEditUsePackageIds(prev => prev.filter(pid => !coveringIds.includes(pid)))
+    } else {
+      setEditServiceIds(prev => [...prev, serviceId])
+    }
   }
 
   async function saveEditServices() {
     if (editServiceIds.length === 0) return
     setSavingServices(true)
-    const newTotal = allServices
-      .filter(s => editServiceIds.includes(s.id))
-      .reduce((sum, s) => sum + (s.id === editCoveredServiceId ? 0 : s.price), 0)
     const res = await fetch(`/api/bookings/${bookingId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ service_ids: editServiceIds, custom_price: newTotal, customer_package_id: editUsePackageId }),
+      body: JSON.stringify({ service_ids: editServiceIds, custom_price: editTotal, customer_package_ids: editUsePackageIds }),
     })
     if (res.ok) { setBooking(await res.json()); setShowEditServices(false) }
     setSavingServices(false)
@@ -218,6 +248,7 @@ export default function BookingDetailPage() {
   )
 
   const sc = statusColors[booking.status]
+  const usedPackageCount = bookingPackageIds(booking).length
 
   return (
     <div className="flex flex-col h-screen bg-white">
@@ -244,12 +275,12 @@ export default function BookingDetailPage() {
           >
             {statusLabels[booking.status]}
           </span>
-          {booking.customer_package_id && (
+          {usedPackageCount > 0 && (
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
               </svg>
-              Dari Paket
+              {usedPackageCount > 1 ? `Dari ${usedPackageCount} Paket` : 'Dari Paket'}
             </span>
           )}
         </div>
@@ -592,8 +623,8 @@ export default function BookingDetailPage() {
                     </div>
                   </>
                 )}
-                {booking.customer_package_id && (
-                  <p className="text-xs text-purple-600 mt-2">* Menggunakan Paket</p>
+                {usedPackageCount > 0 && (
+                  <p className="text-xs text-purple-600 mt-2">* Menggunakan {usedPackageCount > 1 ? `${usedPackageCount} Paket` : 'Paket'}</p>
                 )}
               </div>
               <div className="border-t border-dashed border-gray-400 my-5" />
@@ -638,27 +669,19 @@ export default function BookingDetailPage() {
             <div className="overflow-y-auto flex-1 mb-4 space-y-4">
               {editPackages.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Paket Aktif</p>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                    Paket Aktif
+                    {editPackages.length > 1 && <span className="normal-case tracking-normal font-normal text-gray-400"> · bisa pilih lebih dari satu</span>}
+                  </p>
                   <div className="space-y-2">
                     {editPackages.map(cp => {
-                      const selected = editUsePackageId === cp.id
+                      const selected = editUsePackageIds.includes(cp.id)
                       const remaining = cp.sessions_total - cp.sessions_used
                       return (
                         <button
                           key={cp.id}
                           type="button"
-                          onClick={() => {
-                            if (selected) {
-                              setEditUsePackageId(null)
-                              setEditCoveredServiceId(null)
-                            } else {
-                              setEditUsePackageId(cp.id)
-                              setEditCoveredServiceId(cp.service_id ?? null)
-                              if (cp.service_id && !editServiceIds.includes(cp.service_id)) {
-                                setEditServiceIds(prev => [...prev, cp.service_id!])
-                              }
-                            }
-                          }}
+                          onClick={() => toggleEditPackage(cp)}
                           className="w-full flex items-center gap-3 p-3 rounded-xl border text-left active:opacity-80"
                           style={{ borderColor: selected ? '#2D5A3D' : '#e5e7eb', background: selected ? '#2D5A3D' : '#fff' }}
                         >
@@ -696,7 +719,7 @@ export default function BookingDetailPage() {
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => setEditServiceIds(prev => prev.includes(s.id) ? prev.filter(x => x !== s.id) : [...prev, s.id])}
+                    onClick={() => toggleEditService(s.id)}
                     className="w-full flex items-center gap-3 p-3 rounded-xl border text-left active:opacity-80"
                     style={{ borderColor: selected ? '#2D5A3D' : '#e5e7eb', background: selected ? '#E8F0EA' : '#fff' }}
                   >
@@ -705,7 +728,7 @@ export default function BookingDetailPage() {
                       {selected && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
                     </div>
                     <span className="text-sm font-semibold text-gray-900 flex-1">{s.name}</span>
-                    {s.id === editCoveredServiceId
+                    {editCoveredServiceIds.has(s.id)
                       ? <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">GRATIS</span>
                       : <span className="text-sm font-semibold" style={{ color: selected ? '#2D5A3D' : '#6b7280' }}>{formatPrice(s.price)}</span>
                     }
@@ -718,7 +741,7 @@ export default function BookingDetailPage() {
               <div className="flex justify-between items-center px-1 mb-3">
                 <span className="text-sm text-gray-500">Total baru</span>
                 <span className="text-base font-bold text-[#2D5A3D]">
-                  {formatPrice(allServices.filter(s => editServiceIds.includes(s.id)).reduce((sum, s) => sum + (s.id === editCoveredServiceId ? 0 : s.price), 0))}
+                  {formatPrice(editTotal)}
                 </span>
               </div>
             )}

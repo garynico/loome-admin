@@ -54,7 +54,7 @@ function NewBookingForm() {
 
   // package
   const [customerPackages, setCustomerPackages] = useState<CustomerPackage[]>([])
-  const [usePackageId, setUsePackageId] = useState<string | null>(null)
+  const [usePackageIds, setUsePackageIds] = useState<string[]>([])
 
   // buy new package inline
   const [showBuyPackage, setShowBuyPackage] = useState(false)
@@ -91,13 +91,15 @@ function NewBookingForm() {
   } | null>(null)
 
   const selectedServices = services.filter(s => serviceIds.includes(s.id))
-  const activePackage = usePackageId ? customerPackages.find(cp => cp.id === usePackageId) : null
-  const coveredServiceId = activePackage?.service_id ?? null
-  const calculatedTotal = selectedServices.reduce((sum, s) => sum + (s.id === coveredServiceId ? 0 : s.price), 0)
+  const activePackages = customerPackages.filter(cp => usePackageIds.includes(cp.id))
+  const coveredServiceIds = new Set(activePackages.map(cp => cp.service_id).filter((x): x is string => !!x))
+  const calculatedTotal = selectedServices.reduce((sum, s) => sum + (coveredServiceIds.has(s.id) ? 0 : s.price), 0)
 
-  // When a package is selected, filter by the package's gender; otherwise filter by customer gender
-  const activePackageGender = activePackage?.package?.gender_target ?? null
-  const effectiveGender = activePackageGender && activePackageGender !== 'all' ? activePackageGender : customerGender
+  // When packages are selected, filter by their gender (if they agree on one); otherwise filter by customer gender
+  const activePackageGenders = Array.from(new Set(
+    activePackages.map(cp => cp.package?.gender_target).filter((g): g is 'male' | 'female' => g === 'male' || g === 'female')
+  ))
+  const effectiveGender = activePackageGenders.length === 1 ? activePackageGenders[0] : customerGender
   const relevantServices = effectiveGender
     ? services.filter(s => s.gender_target === 'all' || s.gender_target === effectiveGender)
     : services
@@ -116,7 +118,7 @@ function NewBookingForm() {
   }, [])
 
   useEffect(() => {
-    if (!customerId) { setCustomerPackages([]); setUsePackageId(null); return }
+    if (!customerId) { setCustomerPackages([]); setUsePackageIds([]); return }
     fetch(`/api/customer-packages?customer_id=${customerId}&status=active`)
       .then(r => r.ok ? r.json() : [])
       .then(setCustomerPackages)
@@ -136,14 +138,32 @@ function NewBookingForm() {
   }, [customerSearch, showSearch])
 
   function toggleService(id: string) {
-    setServiceIds(prev => {
-      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-      // deselect package if its covered service is removed
-      if (activePackage && coveredServiceId && !next.includes(coveredServiceId)) {
-        setUsePackageId(null)
-      }
-      return next
-    })
+    const removing = serviceIds.includes(id)
+    setServiceIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+    // deselect any package that was covering a service being removed
+    if (removing) {
+      const coveringIds = customerPackages.filter(cp => cp.service_id === id).map(cp => cp.id)
+      setUsePackageIds(prev => prev.filter(pid => !coveringIds.includes(pid)))
+    }
+    setPriceEditing(false)
+  }
+
+  function togglePackage(cp: CustomerPackage) {
+    if (usePackageIds.includes(cp.id)) {
+      setUsePackageIds(prev => prev.filter(pid => pid !== cp.id))
+      setPriceEditing(false)
+      return
+    }
+    // One package per service: picking a second package for a service that's
+    // already covered swaps it in place of the first, since a single visit
+    // only does that service once. Packages for different services stack.
+    const sameServiceIds = cp.service_id
+      ? customerPackages.filter(other => other.id !== cp.id && other.service_id === cp.service_id).map(other => other.id)
+      : []
+    setUsePackageIds(prev => [...prev.filter(pid => !sameServiceIds.includes(pid)), cp.id])
+    if (cp.service_id && !serviceIds.includes(cp.service_id)) {
+      setServiceIds(prev => [...prev, cp.service_id!])
+    }
     setPriceEditing(false)
   }
 
@@ -159,7 +179,7 @@ function NewBookingForm() {
     setServicesExpanded(false)
     setServiceSearch('')
     setServiceIds([])
-    setUsePackageId(null)
+    setUsePackageIds([])
     setNewlyBoughtPackageIds([])
     setPriceEditing(false)
   }
@@ -280,7 +300,7 @@ function NewBookingForm() {
         notes,
         custom_price: displayTotal,
         dp_amount: hasDp && Number(dpRaw) > 0 ? Number(dpRaw) : 0,
-        customer_package_id: usePackageId ?? null,
+        customer_package_ids: usePackageIds,
         // The DB only links one package purchase per booking — if more than
         // one was bought this session, the rest still exist as their own
         // customer_packages rows (and are still totalled below), they just
@@ -479,25 +499,18 @@ function NewBookingForm() {
               {customerPackages.length === 0 && (
                 <p className="text-xs text-gray-400 py-1">Belum ada paket aktif</p>
               )}
+              {customerPackages.length > 1 && (
+                <p className="text-xs text-gray-400 -mt-0.5 mb-1.5">Bisa pilih lebih dari satu paket</p>
+              )}
               <div className="space-y-2">
                 {customerPackages.map(cp => {
                   const remaining = cp.sessions_total - cp.sessions_used
-                  const selected = usePackageId === cp.id
+                  const selected = usePackageIds.includes(cp.id)
                   return (
                     <button
                       key={cp.id}
                       type="button"
-                      onClick={() => {
-                        if (selected) {
-                          setUsePackageId(null)
-                        } else {
-                          setUsePackageId(cp.id)
-                          if (cp.service_id && !serviceIds.includes(cp.service_id)) {
-                            setServiceIds(prev => [...prev, cp.service_id!])
-                            setPriceEditing(false)
-                          }
-                        }
-                      }}
+                      onClick={() => togglePackage(cp)}
                       className="w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all active:opacity-80"
                       style={{
                         borderColor: selected ? '#2D5A3D' : '#e5e7eb',
@@ -570,7 +583,7 @@ function NewBookingForm() {
             <div className="space-y-2">
               {visibleServices.map(s => {
                 const selected = serviceIds.includes(s.id)
-                const isCovered = !!(activePackage && s.id === coveredServiceId)
+                const isCovered = coveredServiceIds.has(s.id)
                 return (
                   <button
                     key={s.id}
@@ -793,7 +806,7 @@ function NewBookingForm() {
               {selectedServices.map(s => (
                 <div key={s.id} className="flex justify-between text-sm text-gray-700 mt-0.5">
                   <span>{s.name}</span>
-                  {s.id === coveredServiceId ? (
+                  {coveredServiceIds.has(s.id) ? (
                     <span className="text-xs font-bold text-green-600">GRATIS</span>
                   ) : (
                     <span>{formatPrice(s.price)}</span>
