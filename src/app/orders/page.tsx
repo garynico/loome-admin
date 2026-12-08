@@ -898,8 +898,8 @@ export default function OrdersPage() {
               title="Nota Pembelian Paket"
               info={[
                 { label: 'Pelanggan', value: notaPkg.customer?.name ?? '-' },
-                ...(notaPkg.customer?.phone ? [{ label: 'Telepon', value: notaPkg.customer.phone }] : []),
-                { label: 'Tanggal beli', value: format(parseISO(notaPkg.purchased_at.slice(0, 10)), 'EEE, d MMM yyyy', { locale: id }) },
+                ...(notaPkg.customer?.phone ? [{ label: 'No. Telepon', value: notaPkg.customer.phone }] : []),
+                { label: 'Tanggal', value: format(parseISO(notaPkg.purchased_at.slice(0, 10)), 'EEE, d MMM yyyy', { locale: id }) },
                 { label: 'Jumlah sesi', value: `${notaPkg.sessions_total} sesi` },
               ]}
               itemsLabel="Paket"

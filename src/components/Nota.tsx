@@ -60,7 +60,7 @@ export default function Nota(p: NotaProps) {
         </div>
         <div className="h-[3px] w-8 rounded-full mt-4" style={{ background: RED }} />
         <p className="text-[19px] font-extrabold tracking-tight leading-none mt-2.5">{p.title}</p>
-        <p className="text-[11.5px] text-zinc-500 mt-1 tabular-nums">Ref #{p.refCode}</p>
+        <p className="text-[11.5px] text-zinc-500 mt-1 tabular-nums">No. Nota {p.refCode}</p>
 
         {/* Customer and date */}
         <div className="mt-3.5 rounded-xl bg-zinc-50 px-3.5 py-2.5 grid grid-cols-2 gap-y-2 gap-x-3 text-[12.5px]">
@@ -110,11 +110,11 @@ export default function Nota(p: NotaProps) {
         {!!p.deposit && (
           <div className="mt-1 space-y-0.5 text-[12.5px]">
             <div className="flex justify-between text-zinc-500">
-              <span>DP diterima</span>
+              <span>Uang muka (DP)</span>
               <span className="tabular-nums">{signed(-p.deposit)}</span>
             </div>
             <div className="flex justify-between text-[14px] font-bold">
-              <span>Sisa bayar</span>
+              <span>Sisa pembayaran</span>
               <span className="tabular-nums">{rupiah(p.total - p.deposit)}</span>
             </div>
           </div>

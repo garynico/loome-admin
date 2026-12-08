@@ -5,7 +5,7 @@ import { NOTA_BACKGROUND } from '@/components/Nota'
 export function notaCaption(name: string, kind: 'treatment' | 'paket') {
   const line = kind === 'treatment'
     ? 'Berikut kami kirimkan nota pembayaran untuk treatment hari ini ya, Kak.'
-    : 'Berikut kami kirimkan nota pembelian paket ya, Kak.'
+    : 'Berikut kami kirimkan nota pembayaran untuk pembelian paket ya, Kak.'
   const greeting = name.trim() ? `Hi, Kak ${name.trim()}!` : 'Hi, Kak!'
   return `${greeting} 🤍\n\nThank you for visiting Loome!\n\n${line}\n\nThank you for trusting Loome. See you on your next visit! ✨`
 }

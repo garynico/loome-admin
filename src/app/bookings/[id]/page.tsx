@@ -575,7 +575,10 @@ export default function BookingDetailPage() {
                     if (!cp) return { name: s.name, price: s.price }
                     coveringIds.add(cp.id)
                     const left = Math.max(cp.sessions_total - cp.sessions_used, 0)
-                    return { name: s.name, price: 0, tag: `Paket · sisa ${left} dari ${cp.sessions_total} sesi` }
+                    const tag = left > 0
+                      ? `Paket · sisa ${left} dari ${cp.sessions_total} sesi`
+                      : `Paket selesai · ${cp.sessions_total} sesi telah digunakan`
+                    return { name: s.name, price: 0, tag }
                   })
                 : [{ name: 'Layanan', price: totalPrice }]
               const subtotal = items.reduce((s, x) => s + x.price, 0)
@@ -589,7 +592,7 @@ export default function BookingDetailPage() {
                   refCode={bookingId.slice(-8).toUpperCase()}
                   info={[
                     { label: 'Pelanggan', value: booking.customer?.name ?? '-' },
-                    ...(booking.customer?.phone ? [{ label: 'Telepon', value: booking.customer.phone }] : []),
+                    ...(booking.customer?.phone ? [{ label: 'No. Telepon', value: booking.customer.phone }] : []),
                     ...(booking.date ? [{ label: 'Tanggal', value: format(parseISO(booking.date), 'EEE, d MMM yyyy', { locale: id }) }] : []),
                     ...(booking.time ? [{ label: 'Jam', value: booking.time.slice(0, 5) }] : []),
                   ]}
