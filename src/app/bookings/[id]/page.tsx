@@ -8,7 +8,7 @@ import { toPng } from 'html-to-image'
 import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
 import { bookingPackageIds } from '@/lib/packages'
-import { MAPS_LINK } from '@/lib/branch'
+import { LOCATION_LINES } from '@/lib/branch'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -227,14 +227,13 @@ export default function BookingDetailPage() {
   const svcLine = svcList.map(s => `• ${s.name}`).join('\n') || 'Layanan'
   const totalPrice = booking.custom_price ?? svcList.reduce((s, x) => s + x.price, 0)
   const svcNames = svcList.map(s => s.name).join(', ') || 'Layanan'
-  const locationBlock = `Lokasi:\n📍Loome Hair Removal\n${MAPS_LINK}`
   const waMsg = encodeURIComponent(
     `Halo ${booking.customer?.name},\n\n` +
     `Berikut konfirmasi janji Anda di Loome Hair Removal:\n\n` +
     `📋 Layanan: ${svcNames}\n` +
     (dateFormatted ? `📅 Tanggal: ${dateFormatted}\n` : '') +
     (booking.time ? `⏰ Waktu: ${booking.time.slice(0, 5)}\n` : '') +
-    `\n${locationBlock}\n\n` +
+    `\n${LOCATION_LINES}` +
     `Ditunggu kedatangannya! 💚`
   )
   const waReminderMsg = encodeURIComponent(
@@ -243,7 +242,7 @@ export default function BookingDetailPage() {
     `📋 Layanan: ${svcNames}\n` +
     (dateFormatted ? `📅 Tanggal: ${dateFormatted}\n` : '') +
     (booking.time ? `⏰ Waktu: ${booking.time.slice(0, 5)}\n` : '') +
-    `\n${locationBlock}\n\n` +
+    `\n${LOCATION_LINES}` +
     `Mohon dibantu konfirmasi dengan memilih salah satu jawaban: Hadir, Batal, Reschedule.\n` +
     `Terimakasih banyak kak! 💚`
   )

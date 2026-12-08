@@ -35,7 +35,7 @@ the database awake around the clock and use up the free hours.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | The branch's login |
 | `DASHBOARD_PIN` | PIN for Ringkasan and the revenue export |
 | `NEXT_PUBLIC_BRANCH_NAME` | Branch name shown in the app, e.g. `Bandung` |
-| `NEXT_PUBLIC_MAPS_LINK` | Google Maps link sent in WhatsApp messages |
+| `NEXT_PUBLIC_MAPS_LINK` | Google Maps link sent in WhatsApp messages. Leave it out until the branch has one: messages then skip the location (only Sampit falls back to Sampit's link) |
 
 For running on your computer, copy `.env.local.example` to `.env.local` and fill
 these in. `.env.local` is never committed.
