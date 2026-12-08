@@ -41,55 +41,55 @@ function NewCustomerForm() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-white">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-gray-100">
-        <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 active:bg-gray-100 rounded-lg">
+    <div className="flex flex-col h-[100dvh] bg-white">
+      <header className="flex-shrink-0 page-narrow pt-4 md:pt-8 pb-1">
+        <button onClick={() => router.back()} aria-label="Kembali" className="w-10 h-10 -ml-1 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-700 active:bg-zinc-200 md:hover:bg-zinc-200">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-gray-900">Pelanggan Baru</h1>
+        <h1 className="page-title mt-4">Pelanggan Baru</h1>
       </header>
 
-      <form onSubmit={handleSubmit} className="flex-1 px-4 py-6 space-y-5">
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto page-narrow pt-6 pb-12 space-y-5">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Lengkap</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Nama Lengkap</label>
           <input
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+            className="field"
             placeholder="Nama pelanggan"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Nomor WhatsApp</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Nomor WhatsApp</label>
           <input
             type="tel"
             value={phone}
             onChange={e => setPhone(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+            className="field"
             placeholder="08xxxxxxxxxx"
             required
           />
-          <p className="text-xs text-gray-400 mt-1.5">Format: 08xxxxxxxxxx atau +62xxxxxxxxx</p>
+          <p className="text-xs text-zinc-400 mt-1.5">Format: 08xxxxxxxxxx atau +62xxxxxxxxx</p>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Jenis Kelamin</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Jenis Kelamin</label>
           <div className="grid grid-cols-2 gap-2">
             {(['female', 'male'] as const).map(g => (
               <button
                 key={g}
                 type="button"
                 onClick={() => setGender(gender === g ? '' : g)}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-semibold transition-all active:opacity-80"
+                className="flex items-center justify-center gap-2 h-12 rounded-2xl border text-[14px] font-semibold transition-all active:opacity-80"
                 style={{
-                  borderColor: gender === g ? '#2D5A3D' : '#e5e7eb',
-                  background: gender === g ? '#E8F0EA' : '#fff',
-                  color: gender === g ? '#2D5A3D' : '#6b7280',
+                  borderColor: gender === g ? '#A9C6FA' : '#E4E4E7',
+                  background: gender === g ? '#D6E6FF' : '#fff',
+                  color: gender === g ? '#0B1B3A' : '#71717A',
                 }}
               >
                 <span>{g === 'female' ? '♀' : '♂'}</span>
@@ -104,7 +104,7 @@ function NewCustomerForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-60 active:opacity-80"
+          className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-60 active:opacity-80"
         >
           {loading ? 'Menyimpan...' : 'Simpan Pelanggan'}
         </button>

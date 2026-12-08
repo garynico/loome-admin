@@ -71,49 +71,49 @@ export default function EditPackagePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-white">
-        <div className="w-6 h-6 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
+      <div className="flex items-center justify-center h-[100dvh] bg-white">
+        <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col h-screen bg-white">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-gray-100">
-        <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 active:bg-gray-100 rounded-lg">
+    <div className="flex flex-col h-[100dvh] bg-white">
+      <header className="flex-shrink-0 page-narrow pt-4 md:pt-8 pb-1">
+        <button onClick={() => router.back()} aria-label="Kembali" className="w-10 h-10 -ml-1 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-700 active:bg-zinc-200 md:hover:bg-zinc-200">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-gray-900">Edit Paket</h1>
+        <h1 className="page-title mt-4">Edit Paket</h1>
       </header>
 
-      <form onSubmit={handleSubmit} className="flex-1 px-4 py-6 space-y-5 overflow-y-auto">
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto page-narrow pt-6 pb-12 space-y-5">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama Paket</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Nama Paket</label>
           <input
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+            className="field"
             placeholder="Contoh: Brazilian 12x, Full Leg 10x..."
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Gender Paket</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Gender Paket</label>
           <div className="grid grid-cols-3 gap-2">
             {(['all', 'female', 'male'] as const).map(g => (
               <button
                 key={g}
                 type="button"
                 onClick={() => { setGenderTarget(g); setServiceId('') }}
-                className="flex items-center justify-center gap-1.5 py-3 rounded-xl border text-sm font-semibold transition-all active:opacity-80"
+                className="flex items-center justify-center gap-1.5 h-12 rounded-2xl border text-[14px] font-semibold transition-all active:opacity-80"
                 style={{
-                  borderColor: genderTarget === g ? '#2D5A3D' : '#e5e7eb',
-                  background: genderTarget === g ? '#E8F0EA' : '#fff',
-                  color: genderTarget === g ? '#2D5A3D' : '#6b7280',
+                  borderColor: genderTarget === g ? '#A9C6FA' : '#E4E4E7',
+                  background: genderTarget === g ? '#D6E6FF' : '#fff',
+                  color: genderTarget === g ? '#0B1B3A' : '#71717A',
                 }}
               >
                 {g === 'all' ? 'Semua' : g === 'female' ? '♀ Wanita' : '♂ Pria'}
@@ -123,11 +123,11 @@ export default function EditPackagePage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Layanan yang Dicakup</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Layanan yang Dicakup</label>
           <select
             value={serviceId}
             onChange={e => setServiceId(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+            className="field"
           >
             <option value="">— Pilih layanan (opsional) —</option>
             {services
@@ -139,13 +139,13 @@ export default function EditPackagePage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Sesi</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Jumlah Sesi</label>
           <input
             type="number"
             inputMode="numeric"
             value={sessions}
             onChange={e => setSessions(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+            className="field"
             placeholder="12"
             min={1}
             required
@@ -153,15 +153,15 @@ export default function EditPackagePage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Harga Paket (IDR)</label>
+          <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Harga Paket (IDR)</label>
           <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">Rp</span>
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 text-sm font-medium">Rp</span>
             <input
               type="text"
               inputMode="numeric"
               value={priceRaw ? formatPrice(Number(priceRaw)) : ''}
               onChange={e => setPriceRaw(e.target.value.replace(/\D/g, ''))}
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+              className="field pl-10"
               placeholder="1.800.000"
               required
             />
@@ -173,7 +173,7 @@ export default function EditPackagePage() {
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-60 active:opacity-80"
+          className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-60 active:opacity-80"
         >
           {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
         </button>

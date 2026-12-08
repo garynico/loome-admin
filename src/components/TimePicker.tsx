@@ -26,10 +26,10 @@ export default function TimePicker({ value, onChange }: Props) {
             key={h}
             type="button"
             onClick={() => set(h, selM)}
-            className="flex-shrink-0 w-10 h-10 rounded-xl text-sm font-bold transition-all active:scale-95"
+            className="flex-shrink-0 w-11 h-11 rounded-full text-sm font-bold tnum transition-all active:scale-95"
             style={{
-              background: selH === h ? '#2D5A3D' : '#f3f4f6',
-              color: selH === h ? '#fff' : '#374151',
+              background: selH === h ? '#D6E6FF' : '#F4F4F5',
+              color: selH === h ? '#0B1B3A' : '#3F3F46',
             }}
           >
             {String(h).padStart(2, '0')}
@@ -44,10 +44,10 @@ export default function TimePicker({ value, onChange }: Props) {
             key={m}
             type="button"
             onClick={() => set(selH, m)}
-            className="py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
+            className="h-10 rounded-full text-sm font-bold tnum transition-all active:scale-95"
             style={{
-              background: selM === m ? '#2D5A3D' : '#f3f4f6',
-              color: selM === m ? '#fff' : '#374151',
+              background: selM === m ? '#D6E6FF' : '#F4F4F5',
+              color: selM === m ? '#0B1B3A' : '#3F3F46',
             }}
           >
             :{String(m).padStart(2, '0')}
@@ -56,7 +56,7 @@ export default function TimePicker({ value, onChange }: Props) {
       </div>
 
       {/* Live display */}
-      <p className="text-center text-2xl font-bold text-[#2D5A3D] tracking-widest pt-1">
+      <p className="text-center text-2xl font-extrabold text-zinc-900 tracking-widest tnum pt-1">
         {String(selH).padStart(2, '0')}:{String(selM).padStart(2, '0')}
       </p>
     </div>

@@ -20,9 +20,9 @@ const statusLabels: Record<string, string> = {
 }
 
 const statusColors: Record<string, { bg: string; text: string }> = {
-  confirmed: { bg: '#E8F0EA', text: '#2D5A3D' },
-  completed: { bg: '#f0fdf4', text: '#16a34a' },
-  cancelled: { bg: '#fef2f2', text: '#dc2626' },
+  confirmed: { bg: '#D6E6FF', text: '#0B1B3A' },
+  completed: { bg: '#ECFDF5', text: '#047857' },
+  cancelled: { bg: '#FEF2F2', text: '#DC2626' },
 }
 
 export default function BookingDetailPage() {
@@ -205,17 +205,17 @@ export default function BookingDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-white">
-        <div className="w-6 h-6 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
+      <div className="flex items-center justify-center h-[100dvh] bg-white">
+        <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
       </div>
     )
   }
 
   if (!booking) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen gap-3">
-        <p className="text-gray-500">Janji tidak ditemukan</p>
-        <button onClick={() => router.back()} className="text-sm text-[#2D5A3D]">Kembali</button>
+      <div className="flex flex-col items-center justify-center h-[100dvh] gap-3">
+        <p className="text-zinc-500">Janji tidak ditemukan</p>
+        <button onClick={() => router.back()} className="h-10 px-4 rounded-full bg-zinc-100 text-[13.5px] font-semibold text-zinc-900">Kembali</button>
       </div>
     )
   }
@@ -251,32 +251,34 @@ export default function BookingDetailPage() {
   const usedPackageCount = bookingPackageIds(booking).length
 
   return (
-    <div className="flex flex-col h-screen bg-white">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-gray-100">
-        <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 active:bg-gray-100 rounded-lg">
+    <div className="flex flex-col h-[100dvh] bg-white">
+      <header className="flex-shrink-0 page-narrow pt-4 md:pt-8 pb-1">
+        <div className="flex items-center justify-between">
+        <button onClick={() => router.back()} aria-label="Kembali" className="w-10 h-10 rounded-full flex items-center justify-center -ml-1 bg-zinc-100 text-zinc-700 active:bg-zinc-200 md:hover:bg-zinc-200">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-gray-900 flex-1">Detail Janji</h1>
-        <button onClick={deleteBooking} className="p-2 text-red-400 active:bg-red-50 rounded-lg">
+        <button onClick={deleteBooking} aria-label="Hapus janji" className="w-10 h-10 rounded-full flex items-center justify-center bg-red-50 text-red-500 active:bg-red-100 md:hover:bg-red-100">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
         </button>
+        </div>
+        <h1 className="page-title mt-4">Detail Janji</h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto pb-24">
+      <div className="flex-1 overflow-y-auto pb-12">
         {/* Status badge */}
-        <div className="px-4 pt-4 pb-2 flex items-center gap-2 flex-wrap">
+        <div className="page-narrow pt-3 pb-1 flex items-center gap-2 flex-wrap">
           <span
-            className="inline-block px-3 py-1 rounded-full text-sm font-semibold"
+            className="inline-flex items-center h-7 px-3 rounded-full text-[12.5px] font-semibold"
             style={{ background: sc.bg, color: sc.text }}
           >
             {statusLabels[booking.status]}
           </span>
           {usedPackageCount > 0 && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700">
+            <span className="inline-flex items-center gap-1 h-7 px-3 rounded-full text-[12.5px] font-semibold bg-violet-100 text-violet-700">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
               </svg>
@@ -286,44 +288,44 @@ export default function BookingDetailPage() {
         </div>
 
         {/* Main info */}
-        <div className="px-4 py-4 space-y-4">
+        <div className="page-narrow py-4 space-y-3">
           <button
             onClick={() => router.push(`/customers/${booking.customer_id}`)}
-            className="w-full flex items-center gap-3 p-4 rounded-2xl border border-gray-100 active:bg-gray-50 text-left"
+            className="w-full flex items-center gap-3.5 p-4 rounded-[20px] border border-zinc-200/80 bg-white active:bg-zinc-50 md:hover:border-zinc-300 transition-colors text-left"
           >
-            <div className="w-12 h-12 rounded-full bg-[#E8F0EA] flex items-center justify-center flex-shrink-0">
-              <span className="text-lg font-bold text-[#2D5A3D]">{booking.customer?.name?.charAt(0)?.toUpperCase() ?? '?'}</span>
+            <div className="w-12 h-12 rounded-full bg-zinc-100 flex items-center justify-center flex-shrink-0">
+              <span className="text-lg font-extrabold text-zinc-700">{booking.customer?.name?.charAt(0)?.toUpperCase() ?? '?'}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-base font-bold text-gray-900">{booking.customer?.name}</p>
-              <p className="text-sm text-gray-500 mt-0.5">{booking.customer?.phone}</p>
+              <p className="text-[16px] font-bold text-zinc-900 truncate">{booking.customer?.name}</p>
+              <p className="text-[13px] text-zinc-500 mt-0.5 tnum">{booking.customer?.phone}</p>
             </div>
-            <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
 
-          <div className="p-4 rounded-2xl bg-gray-50 space-y-3">
+          <div className="p-4 rounded-[20px] bg-zinc-50 border border-zinc-200/60 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-5 pt-0.5 flex-shrink-0">
-                <svg className="w-4 h-4 text-[#2D5A3D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs text-gray-500">Layanan</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">Layanan</p>
                   {booking.status === 'confirmed' && (
-                    <button onClick={openEditServices} className="text-xs text-[#2D5A3D] font-semibold active:opacity-70">Edit</button>
+                    <button onClick={openEditServices} className="h-7 px-3 rounded-full bg-white border border-zinc-200 text-[12px] text-zinc-700 font-semibold active:bg-zinc-100">Edit</button>
                   )}
                 </div>
                 {(booking.services?.length ? booking.services : booking.service ? [booking.service] : []).map(s => (
                   <div key={s.id} className="flex justify-between items-center">
-                    <p className="text-sm font-semibold text-gray-900">{s.name}</p>
-                    <p className="text-xs text-gray-500">{formatPrice(s.price)}</p>
+                    <p className="text-[14px] font-semibold text-zinc-900">{s.name}</p>
+                    <p className="text-[12.5px] text-zinc-500 tnum">{formatPrice(s.price)}</p>
                   </div>
                 ))}
-                {!booking.services?.length && !booking.service && <p className="text-sm text-gray-400">—</p>}
+                {!booking.services?.length && !booking.service && <p className="text-sm text-zinc-400">—</p>}
                 {(() => {
                   const svcList = booking.services?.length ? booking.services : booking.service ? [booking.service] : []
                   const calcTotal = svcList.reduce((s, x) => s + x.price, 0)
@@ -331,25 +333,25 @@ export default function BookingDetailPage() {
                   if (svcList.length === 0) return null
                   const priceEdited = booking.custom_price != null && booking.custom_price !== calcTotal
                   return (
-                    <div className="flex justify-between items-center mt-1 pt-1 border-t border-gray-200">
-                      <p className="text-xs font-semibold text-gray-600">
+                    <div className="flex justify-between items-center mt-2 pt-2 border-t border-zinc-200">
+                      <p className="text-xs font-semibold text-zinc-600">
                         Total{priceEdited ? ' (diedit)' : ''}
                       </p>
-                      <p className="text-sm font-bold text-[#2D5A3D]">{formatPrice(total)}</p>
+                      <p className="text-[15px] font-extrabold text-zinc-900 tnum">{formatPrice(total)}</p>
                     </div>
                   )
                 })()}
                 {booking.dp_amount > 0 && (() => {
                   const remaining = totalPrice - booking.dp_amount
                   return (
-                    <div className="mt-2 pt-2 border-t border-gray-200 space-y-1">
+                    <div className="mt-2 pt-2 border-t border-zinc-200 space-y-1">
                       <div className="flex justify-between items-center">
-                        <span className="text-xs text-gray-500">DP Diterima</span>
-                        <span className="text-xs font-semibold text-green-600">+ {formatPrice(booking.dp_amount)}</span>
+                        <span className="text-xs text-zinc-500">DP Diterima</span>
+                        <span className="text-[12.5px] font-semibold text-emerald-600 tnum">+ {formatPrice(booking.dp_amount)}</span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-semibold text-gray-700">Sisa Pembayaran</span>
-                        <span className="text-xs font-bold text-orange-600">{formatPrice(remaining)}</span>
+                        <span className="text-xs font-semibold text-zinc-700">Sisa Pembayaran</span>
+                        <span className="text-[12.5px] font-bold text-amber-600 tnum">{formatPrice(remaining)}</span>
                       </div>
                     </div>
                   )
@@ -359,21 +361,21 @@ export default function BookingDetailPage() {
 
             <div className="flex items-start gap-3">
               <div className="w-5 pt-0.5 flex-shrink-0">
-                <svg className="w-4 h-4 text-[#2D5A3D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </div>
               <div className="flex-1">
-                <p className="text-xs text-gray-500">Tanggal & Waktu</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 mb-1">Tanggal & Waktu</p>
                 {dateFormatted && booking.time ? (
                   <>
-                    <p className="text-sm font-semibold text-gray-900">{dateFormatted}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{booking.time.slice(0, 5)}</p>
+                    <p className="text-[14px] font-semibold text-zinc-900 capitalize">{dateFormatted}</p>
+                    <p className="text-[13px] text-zinc-500 mt-0.5 tnum">{booking.time.slice(0, 5)}</p>
                   </>
                 ) : (
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-orange-500">Belum dijadwalkan</p>
-                    <button onClick={openReschedule} className="text-xs font-semibold text-[#2D5A3D] active:opacity-70">
+                    <p className="text-[14px] font-semibold text-amber-600">Belum dijadwalkan</p>
+                    <button onClick={openReschedule} className="h-8 px-3 rounded-full bg-zinc-900 text-white text-[12px] font-semibold active:opacity-80">
                       Atur Jadwal
                     </button>
                   </div>
@@ -384,13 +386,13 @@ export default function BookingDetailPage() {
             {booking.notes && (
               <div className="flex items-start gap-3">
                 <div className="w-5 pt-0.5 flex-shrink-0">
-                  <svg className="w-4 h-4 text-[#2D5A3D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">Catatan</p>
-                  <p className="text-sm text-gray-900">{booking.notes}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 mb-1">Catatan</p>
+                  <p className="text-[14px] text-zinc-900 whitespace-pre-wrap">{booking.notes}</p>
                 </div>
               </div>
             )}
@@ -398,12 +400,12 @@ export default function BookingDetailPage() {
         </div>
 
         {/* Actions */}
-        <div className="px-4 space-y-3">
+        <div className="page-narrow space-y-2.5">
           <a
             href={`https://wa.me/${waPhone}?text=${waMsg}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl bg-[#25D366] text-white font-semibold text-base active:opacity-80"
+            className="flex items-center justify-center gap-2 w-full h-12 rounded-2xl bg-[#25D366] text-white font-semibold text-[15px] active:opacity-80"
           >
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
@@ -414,7 +416,7 @@ export default function BookingDetailPage() {
             href={`https://wa.me/${waPhone}?text=${waReminderMsg}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border-2 border-[#25D366] text-[#25D366] font-semibold text-sm active:opacity-80"
+            className="flex items-center justify-center gap-2 w-full h-12 rounded-2xl bg-[#25D366]/10 text-[#128C4A] font-semibold text-[14px] active:bg-[#25D366]/20"
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
@@ -425,7 +427,7 @@ export default function BookingDetailPage() {
           {booking.status === 'completed' && (
             <button
               onClick={() => setShowNota(true)}
-              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-sm active:bg-gray-50"
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-2xl border border-zinc-200 text-zinc-700 font-semibold text-[14px] active:bg-zinc-50 md:hover:bg-zinc-50"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -437,32 +439,32 @@ export default function BookingDetailPage() {
           {booking.status !== 'cancelled' && booking.status !== 'completed' && (
             <button
               onClick={openReschedule}
-              className="w-full py-3 rounded-xl border border-[#2D5A3D] text-[#2D5A3D] text-sm font-semibold active:bg-[#E8F0EA]"
+              className="w-full h-12 rounded-2xl border border-zinc-300 text-zinc-900 text-[14px] font-semibold active:bg-zinc-50 md:hover:bg-zinc-50"
             >
               {booking.date ? 'Jadwalkan Ulang' : 'Atur Jadwal'}
             </button>
           )}
 
           {booking.dp_amount > 0 && booking.status !== 'completed' && booking.status !== 'cancelled' && (
-            <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-orange-50 border border-orange-200">
-              <svg className="w-5 h-5 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/70">
+              <svg className="w-5 h-5 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-orange-800">Tagih sisa pembayaran</p>
-                <p className="text-xs text-orange-600 mt-0.5">
+                <p className="text-[13px] font-bold text-amber-800">Tagih sisa pembayaran</p>
+                <p className="text-[12.5px] text-amber-700 mt-0.5 tnum">
                   {formatPrice(totalPrice - booking.dp_amount)} belum dibayar
                 </p>
               </div>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             {booking.status !== 'completed' && (
               <button
                 onClick={() => updateStatus('completed')}
                 disabled={updating}
-                className="py-3 rounded-xl bg-green-50 text-green-700 text-sm font-semibold active:opacity-80 disabled:opacity-50"
+                className="h-12 rounded-2xl bg-zinc-900 text-white text-[14px] font-semibold active:opacity-80 md:hover:bg-zinc-800 disabled:opacity-50"
               >
                 Tandai Selesai
               </button>
@@ -471,7 +473,7 @@ export default function BookingDetailPage() {
               <button
                 onClick={() => updateStatus('cancelled')}
                 disabled={updating}
-                className="py-3 rounded-xl bg-red-50 text-red-600 text-sm font-semibold active:opacity-80 disabled:opacity-50"
+                className="h-12 rounded-2xl bg-red-50 text-red-600 text-[14px] font-semibold active:bg-red-100 md:hover:bg-red-100 disabled:opacity-50"
               >
                 Batalkan
               </button>
@@ -480,7 +482,7 @@ export default function BookingDetailPage() {
               <button
                 onClick={() => updateStatus('confirmed')}
                 disabled={updating}
-                className="py-3 rounded-xl bg-[#E8F0EA] text-[#2D5A3D] text-sm font-semibold active:opacity-80 disabled:opacity-50 col-span-2"
+                className="h-12 rounded-2xl bg-accent text-accent-ink text-[14px] font-semibold active:opacity-80 disabled:opacity-50 col-span-2"
               >
                 Konfirmasi Ulang
               </button>
@@ -491,12 +493,12 @@ export default function BookingDetailPage() {
 
       {/* Reschedule bottom sheet */}
       {showReschedule && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowReschedule(false)} />
-          <div className="relative bg-white rounded-t-3xl px-4 pt-5 pb-8 space-y-4">
+        <div className="sheet">
+          <div className="sheet-backdrop" onClick={() => setShowReschedule(false)} />
+          <div className="sheet-panel px-5 pt-5 pb-8 space-y-4">
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-bold text-gray-900">{booking.date ? 'Jadwalkan Ulang' : 'Atur Jadwal'}</h2>
-              <button onClick={() => setShowReschedule(false)} className="p-1 text-gray-400">
+              <h2 className="text-[17px] font-bold text-zinc-900">{booking.date ? 'Jadwalkan Ulang' : 'Atur Jadwal'}</h2>
+              <button onClick={() => setShowReschedule(false)} aria-label="Tutup" className="w-9 h-9 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-500 active:bg-zinc-200">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -504,30 +506,30 @@ export default function BookingDetailPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Tanggal Baru</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Tanggal Baru</label>
               <input
                 type="date"
                 value={rsDate}
                 onChange={e => setRsDate(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Jam Mulai</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Jam Mulai</label>
               <TimePicker value={rsStartTime} onChange={setRsStartTime} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Jam Selesai</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Jam Selesai</label>
               <TimePicker value={rsEndTime || rsStartTime} onChange={setRsEndTime} />
             </div>
 
             {rsDate && rsStartTime && (
-              <div className="px-4 py-3 rounded-xl bg-[#E8F0EA]">
-                <p className="text-sm font-semibold text-[#2D5A3D]">
+              <div className="px-4 py-3 rounded-2xl bg-accent">
+                <p className="text-[14px] font-semibold text-accent-ink capitalize">
                   {format(parseISO(rsDate), 'EEEE, d MMMM yyyy', { locale: id })}
                 </p>
-                <p className="text-sm text-[#2D5A3D] mt-0.5">
+                <p className="text-[13px] text-accent-ink/70 mt-0.5 tnum">
                   {rsStartTime}{rsEndTime ? ` → ${rsEndTime}` : ''}
                   {rsEndTime && (() => {
                     const [sh, sm] = rsStartTime.split(':').map(Number)
@@ -543,7 +545,7 @@ export default function BookingDetailPage() {
             <button
               onClick={saveReschedule}
               disabled={rsSaving || !rsDate || !rsStartTime}
-              className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-40 active:opacity-80"
+              className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-40 active:opacity-80"
             >
               {rsSaving ? 'Menyimpan...' : 'Simpan Jadwal Baru'}
             </button>
@@ -553,50 +555,50 @@ export default function BookingDetailPage() {
 
       {/* Nota modal */}
       {showNota && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowNota(false)} />
-          <div className="relative z-10 bg-white rounded-t-3xl px-4 pt-5 pb-8 max-h-[90vh] overflow-y-auto">
+        <div className="sheet">
+          <div className="sheet-backdrop" onClick={() => setShowNota(false)} />
+          <div className="sheet-panel px-5 pt-5 pb-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-gray-900">Nota Pembayaran</h2>
-              <button onClick={() => setShowNota(false)} className="p-1 text-gray-400">
+              <h2 className="text-[17px] font-bold text-zinc-900">Nota Pembayaran</h2>
+              <button onClick={() => setShowNota(false)} aria-label="Tutup" className="w-9 h-9 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-500 active:bg-zinc-200">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <div id="nota-print" className="font-mono text-sm text-gray-900 bg-white p-6">
+            <div id="nota-print" className="font-mono text-sm text-zinc-900 bg-white p-6">
               <div className="text-center mb-5">
                 <p className="font-bold text-lg tracking-wide">LOOME HAIR REMOVAL</p>
-                <p className="text-xs text-gray-500 mt-1">Nota Pembayaran</p>
+                <p className="text-xs text-zinc-500 mt-1">Nota Pembayaran</p>
               </div>
-              <div className="border-t border-dashed border-gray-400 my-5" />
+              <div className="border-t border-dashed border-zinc-400 my-5" />
               <div className="space-y-2.5 mb-5">
                 <div className="flex gap-3">
-                  <span className="text-gray-500 w-24 flex-shrink-0">Nama</span>
+                  <span className="text-zinc-500 w-24 flex-shrink-0">Nama</span>
                   <span className="flex-1">: {booking.customer?.name}</span>
                 </div>
                 {booking.customer?.phone && (
                   <div className="flex gap-3">
-                    <span className="text-gray-500 w-24 flex-shrink-0">Telp</span>
+                    <span className="text-zinc-500 w-24 flex-shrink-0">Telp</span>
                     <span className="flex-1">: {booking.customer.phone}</span>
                   </div>
                 )}
                 {dateFormatted && (
                   <div className="flex gap-3">
-                    <span className="text-gray-500 w-24 flex-shrink-0">Tanggal</span>
+                    <span className="text-zinc-500 w-24 flex-shrink-0">Tanggal</span>
                     <span className="flex-1">: {dateFormatted}</span>
                   </div>
                 )}
                 {booking.time && (
                   <div className="flex gap-3">
-                    <span className="text-gray-500 w-24 flex-shrink-0">Waktu</span>
+                    <span className="text-zinc-500 w-24 flex-shrink-0">Waktu</span>
                     <span className="flex-1">: {booking.time.slice(0, 5)}</span>
                   </div>
                 )}
               </div>
-              <div className="border-t border-dashed border-gray-400 my-5" />
-              <p className="text-xs text-gray-500 mb-3">LAYANAN</p>
+              <div className="border-t border-dashed border-zinc-400 my-5" />
+              <p className="text-xs text-zinc-500 mb-3">LAYANAN</p>
               <div className="space-y-2.5 mb-5">
                 {svcList.map(s => (
                   <div key={s.id} className="flex justify-between">
@@ -605,7 +607,7 @@ export default function BookingDetailPage() {
                   </div>
                 ))}
               </div>
-              <div className="border-t border-dashed border-gray-400 my-5" />
+              <div className="border-t border-dashed border-zinc-400 my-5" />
               <div className="space-y-2.5">
                 <div className="flex justify-between font-bold">
                   <span>Total</span>
@@ -624,11 +626,11 @@ export default function BookingDetailPage() {
                   </>
                 )}
                 {usedPackageCount > 0 && (
-                  <p className="text-xs text-purple-600 mt-2">* Menggunakan {usedPackageCount > 1 ? `${usedPackageCount} Paket` : 'Paket'}</p>
+                  <p className="text-xs text-violet-600 mt-2">* Menggunakan {usedPackageCount > 1 ? `${usedPackageCount} Paket` : 'Paket'}</p>
                 )}
               </div>
-              <div className="border-t border-dashed border-gray-400 my-5" />
-              <div className="text-center text-xs text-gray-500 space-y-1.5">
+              <div className="border-t border-dashed border-zinc-400 my-5" />
+              <div className="text-center text-xs text-zinc-500 space-y-1.5">
                 <p>Terima kasih atas kepercayaan Anda!</p>
                 <p>Ref: #{bookingId.slice(-8).toUpperCase()}</p>
                 <p>Dicetak: {format(new Date(), 'd MMM yyyy HH:mm', { locale: id })}</p>
@@ -638,7 +640,7 @@ export default function BookingDetailPage() {
             <button
               onClick={sendNotaImage}
               disabled={savingNota}
-              className="mt-5 flex items-center justify-center gap-2 w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base active:opacity-80 disabled:opacity-50"
+              className="mt-5 flex items-center justify-center gap-2 w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 active:opacity-80 disabled:opacity-50"
             >
               {savingNota ? (
                 <div className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
@@ -655,12 +657,12 @@ export default function BookingDetailPage() {
 
       {/* Edit services bottom sheet */}
       {showEditServices && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowEditServices(false)} />
-          <div className="relative bg-white rounded-t-3xl px-4 pt-5 pb-8 max-h-[80vh] flex flex-col">
+        <div className="sheet">
+          <div className="sheet-backdrop" onClick={() => setShowEditServices(false)} />
+          <div className="sheet-panel px-5 pt-5 pb-8 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-gray-900">Edit Layanan</h2>
-              <button onClick={() => setShowEditServices(false)} className="p-1 text-gray-400">
+              <h2 className="text-[17px] font-bold text-zinc-900">Edit Layanan</h2>
+              <button onClick={() => setShowEditServices(false)} aria-label="Tutup" className="w-9 h-9 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-500 active:bg-zinc-200">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -669,9 +671,9 @@ export default function BookingDetailPage() {
             <div className="overflow-y-auto flex-1 mb-4 space-y-4">
               {editPackages.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wide mb-2">
                     Paket Aktif
-                    {editPackages.length > 1 && <span className="normal-case tracking-normal font-normal text-gray-400"> · bisa pilih lebih dari satu</span>}
+                    {editPackages.length > 1 && <span className="normal-case tracking-normal font-normal text-zinc-400"> · bisa pilih lebih dari satu</span>}
                   </p>
                   <div className="space-y-2">
                     {editPackages.map(cp => {
@@ -682,30 +684,30 @@ export default function BookingDetailPage() {
                           key={cp.id}
                           type="button"
                           onClick={() => toggleEditPackage(cp)}
-                          className="w-full flex items-center gap-3 p-3 rounded-xl border text-left active:opacity-80"
-                          style={{ borderColor: selected ? '#2D5A3D' : '#e5e7eb', background: selected ? '#2D5A3D' : '#fff' }}
+                          className="w-full flex items-center gap-3 p-3 rounded-2xl border text-left active:opacity-80 transition-colors"
+                          style={{ borderColor: selected ? '#A9C6FA' : '#E4E4E7', background: selected ? '#D6E6FF' : '#fff' }}
                         >
-                          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                            style={{ background: selected ? 'rgba(255,255,255,0.2)' : '#E8F0EA' }}>
-                            <svg className="w-4 h-4" style={{ color: selected ? '#fff' : '#2D5A3D' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                            style={{ background: selected ? 'rgba(255,255,255,0.75)' : '#F4F4F5' }}>
+                            <svg className="w-4 h-4" style={{ color: selected ? '#0B1B3A' : '#18181B' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                             </svg>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold truncate" style={{ color: selected ? '#fff' : '#111827' }}>{cp.package_name}</p>
-                            <p className="text-xs mt-0.5" style={{ color: selected ? 'rgba(255,255,255,0.7)' : '#6b7280' }}>
+                            <p className="text-sm font-semibold truncate" style={{ color: selected ? '#0B1B3A' : '#18181B' }}>{cp.package_name}</p>
+                            <p className="text-xs mt-0.5" style={{ color: selected ? 'rgba(11,27,58,0.6)' : '#71717A' }}>
                               {remaining} sesi tersisa · {cp.service?.name ?? 'Semua layanan'}
                             </p>
                           </div>
                           <span className="text-[10px] font-bold flex-shrink-0 px-2 py-1 rounded-full"
-                            style={{ background: selected ? 'rgba(255,255,255,0.2)' : '#E8F0EA', color: selected ? '#fff' : '#2D5A3D' }}>
+                            style={{ background: selected ? 'rgba(255,255,255,0.75)' : '#F4F4F5', color: selected ? '#0B1B3A' : '#18181B' }}>
                             {selected ? 'Aktif' : 'Gunakan'}
                           </span>
                         </button>
                       )
                     })}
                   </div>
-                  <div className="h-px bg-gray-100 mt-3" />
+                  <div className="h-px bg-zinc-100 mt-3" />
                 </div>
               )}
               <div className="space-y-2">
@@ -720,17 +722,17 @@ export default function BookingDetailPage() {
                     key={s.id}
                     type="button"
                     onClick={() => toggleEditService(s.id)}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl border text-left active:opacity-80"
-                    style={{ borderColor: selected ? '#2D5A3D' : '#e5e7eb', background: selected ? '#E8F0EA' : '#fff' }}
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl border text-left active:opacity-80 transition-colors"
+                    style={{ borderColor: selected ? '#A9C6FA' : '#E4E4E7', background: selected ? '#D6E6FF' : '#fff' }}
                   >
                     <div className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border-2"
-                      style={{ borderColor: selected ? '#2D5A3D' : '#d1d5db', background: selected ? '#2D5A3D' : 'transparent' }}>
+                      style={{ borderColor: selected ? '#0B1B3A' : '#D4D4D8', background: selected ? '#0B1B3A' : 'transparent' }}>
                       {selected && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
                     </div>
-                    <span className="text-sm font-semibold text-gray-900 flex-1">{s.name}</span>
+                    <span className="text-sm font-semibold text-zinc-900 flex-1">{s.name}</span>
                     {editCoveredServiceIds.has(s.id)
-                      ? <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">GRATIS</span>
-                      : <span className="text-sm font-semibold" style={{ color: selected ? '#2D5A3D' : '#6b7280' }}>{formatPrice(s.price)}</span>
+                      ? <span className="text-[11px] font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">GRATIS</span>
+                      : <span className="text-sm font-semibold" style={{ color: selected ? '#0B1B3A' : '#71717A' }}>{formatPrice(s.price)}</span>
                     }
                   </button>
                 )
@@ -739,8 +741,8 @@ export default function BookingDetailPage() {
             </div>
             {editServiceIds.length > 0 && (
               <div className="flex justify-between items-center px-1 mb-3">
-                <span className="text-sm text-gray-500">Total baru</span>
-                <span className="text-base font-bold text-[#2D5A3D]">
+                <span className="text-sm text-zinc-500">Total baru</span>
+                <span className="text-[16px] font-extrabold text-zinc-900 tnum">
                   {formatPrice(editTotal)}
                 </span>
               </div>
@@ -748,7 +750,7 @@ export default function BookingDetailPage() {
             <button
               onClick={saveEditServices}
               disabled={savingServices || editServiceIds.length === 0}
-              className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-40 active:opacity-80"
+              className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-40 active:opacity-80"
             >
               {savingServices ? 'Menyimpan...' : 'Simpan Layanan'}
             </button>

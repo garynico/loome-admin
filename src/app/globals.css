@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --brand: #2D5A3D;
-  --brand-light: #E8F0EA;
+  --ink: #18181B;
+  --accent: #D6E6FF;
+  --accent-ink: #0B1B3A;
 }
 
 * {
@@ -18,12 +19,61 @@ html, body {
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: #ffffff;
-  color: #111827;
-  max-width: 480px;
-  margin: 0 auto;
+  color: #18181B;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+@layer components {
+  /* Bottom sheet on phones, centered dialog on tablets */
+  .sheet {
+    @apply fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6;
+  }
+  .sheet-backdrop {
+    @apply absolute inset-0 bg-zinc-950/40 backdrop-blur-[2px];
+  }
+  .sheet-panel {
+    @apply relative bg-white rounded-t-[28px] md:rounded-[28px] md:w-full md:max-w-lg md:shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain;
+  }
+
+  /* Big page title used in every page header */
+  .page-title {
+    @apply text-[28px] md:text-[32px] font-extrabold tracking-tight leading-none text-zinc-900;
+  }
+
+  /* Pill tabs: pastel blue when active */
+  .pill {
+    @apply flex-shrink-0 flex items-center gap-1.5 h-9 px-4 rounded-full text-[13.5px] font-semibold transition-colors;
+  }
+  .pill-on {
+    @apply bg-accent text-accent-ink;
+  }
+  .pill-off {
+    @apply bg-zinc-100 text-zinc-600 active:bg-zinc-200;
+  }
+
+  /* Text inputs, selects and textareas */
+  .field {
+    @apply w-full px-4 py-3 rounded-2xl border border-transparent bg-zinc-100 text-zinc-900 text-[15px] placeholder:text-zinc-400 transition-colors focus:outline-none focus:bg-white focus:border-accent-line focus:ring-4 focus:ring-accent;
+  }
+
+  /* Side padding that keeps forms and detail pages to a readable
+     width on tablets while the page itself still scrolls edge to edge */
+  .page-narrow {
+    @apply px-5;
+  }
+  @media (min-width: 768px) {
+    .page-narrow {
+      padding-left: max(2rem, calc((100% - 36rem) / 2));
+      padding-right: max(2rem, calc((100% - 36rem) / 2));
+    }
+  }
+}
+
+/* Numbers that line up in columns (times, prices) */
+.tnum { font-variant-numeric: tabular-nums; }
 
 /* Hide scrollbar but keep functionality */
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -43,7 +93,7 @@ body {
 
 /* Timeline slot */
 .timeline-slot {
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid #f4f4f5;
 }
 
 @media print {

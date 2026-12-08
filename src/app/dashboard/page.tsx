@@ -6,6 +6,8 @@ import { format, subMonths, addMonths, parseISO } from 'date-fns'
 import { id } from 'date-fns/locale'
 import type { BookingWithRelations, CustomerPackage } from '@/types'
 import BottomNav from '@/components/BottomNav'
+import { BackIcon } from '@/components/icons'
+import Image from 'next/image'
 
 const CORRECT_PIN = '020422'
 
@@ -224,225 +226,227 @@ export default function DashboardPage() {
   if (!unlocked) {
     const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫']
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-[#1a3528]">
-        <div className="flex flex-col items-center gap-8 w-full max-w-xs px-6">
-          <div className="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-          </div>
+      <div className="flex flex-col items-center justify-center h-[100dvh] bg-[#09090B]">
+        <div className="flex flex-col items-center gap-9 w-full max-w-xs px-6">
+          <Image src="/brand/logo-white.png" alt="Loome" width={900} height={292} priority className="h-9 w-auto opacity-95" />
           <div className="text-center">
-            <h1 className="text-white text-xl font-bold">Ringkasan Bisnis</h1>
-            <p className="text-white/50 text-sm mt-1">Masukkan PIN untuk melanjutkan</p>
+            <h1 className="text-white text-[22px] font-extrabold tracking-tight">Ringkasan Bisnis</h1>
+            <p className="text-white/45 text-sm mt-1">Masukkan PIN untuk melanjutkan</p>
           </div>
           <div className={`flex gap-4 ${shake ? 'animate-bounce' : ''}`}>
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="w-3.5 h-3.5 rounded-full transition-all duration-150"
-                style={{ background: i < pin.length ? '#ffffff' : 'rgba(255,255,255,0.2)' }} />
+                style={{ background: i < pin.length ? '#D6E6FF' : 'rgba(255,255,255,0.16)' }} />
             ))}
           </div>
           <div className="grid grid-cols-3 gap-3 w-full">
             {keys.map((k, i) => {
               if (k === '') return <div key={i} />
               if (k === '⌫') return (
-                <button key={i} onClick={handleDelete}
-                  className="h-16 rounded-2xl bg-white/10 flex items-center justify-center active:bg-white/20 transition-colors">
-                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
+                <button key={i} onClick={handleDelete} aria-label="Hapus"
+                  className="h-16 rounded-[22px] flex items-center justify-center text-white/70 active:bg-white/10 transition-colors">
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
                   </svg>
                 </button>
               )
               return (
                 <button key={i} onClick={() => handleDigit(k)}
-                  className="h-16 rounded-2xl bg-white/10 text-white text-2xl font-light active:bg-white/25 transition-colors">
+                  className="h-16 rounded-[22px] bg-white/[0.08] text-white text-[26px] font-medium tnum active:bg-white/20 transition-colors">
                   {k}
                 </button>
               )
             })}
           </div>
-          <button onClick={() => router.back()} className="text-white/40 text-sm active:text-white/70">Kembali</button>
+          <button onClick={() => router.back()} className="text-white/40 text-sm font-medium active:text-white/70">Kembali</button>
         </div>
       </div>
     )
   }
 
+  const card = 'bg-white rounded-[22px] border border-zinc-200/70'
+  const svcColors = ['#0B1B3A', '#3B5B9A', '#6F8FCB', '#A9C6FA', '#D6E6FF']
+
   // ── Dashboard ───────────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
-      <header className="bg-white px-4 pt-4 pb-3 border-b border-gray-100">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-gray-900">Ringkasan</h1>
-          <div className="flex items-center gap-1">
+    <div className="flex flex-col h-[100dvh] bg-zinc-50">
+      <header className="flex-shrink-0 px-5 md:px-8 pt-5 md:pt-8 pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="page-title">Ringkasan</h1>
+          <div className="flex items-center gap-1.5">
             <a
               href={`/api/export/revenue?month=${selectedMonth}`}
-              className="p-2 text-gray-400 active:text-gray-600"
+              className="w-9 h-9 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700 active:bg-zinc-100 md:hover:bg-zinc-100"
               aria-label="Export revenue"
+              title="Export"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
               </svg>
             </a>
-            <button onClick={() => setUnlocked(false)} className="p-2 text-gray-400 active:text-gray-600">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button
+              onClick={() => setUnlocked(false)}
+              className="w-9 h-9 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700 active:bg-zinc-100 md:hover:bg-zinc-100"
+              aria-label="Kunci"
+              title="Kunci"
+            >
+              <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
             </button>
           </div>
         </div>
-        <div className="flex items-center justify-between mt-2">
-          <button onClick={prevMonth} className="p-2 text-gray-500 active:text-[#2D5A3D]">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
+        <div className="mt-4 md:max-w-xs flex items-center justify-between bg-white border border-zinc-200/80 rounded-full h-10 px-1">
+          <button onClick={prevMonth} aria-label="Bulan sebelumnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100">
+            <BackIcon className="w-4 h-4" strokeWidth={2.2} />
           </button>
-          <span className="text-base font-semibold text-gray-900 capitalize">{monthLabel}</span>
-          <button onClick={nextMonth} disabled={isCurrentMonth} className="p-2 text-gray-500 active:text-[#2D5A3D] disabled:opacity-25">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
+          <span className="text-[13.5px] font-bold text-zinc-900 capitalize">{monthLabel}</span>
+          <button onClick={nextMonth} disabled={isCurrentMonth} aria-label="Bulan berikutnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100 disabled:text-zinc-300">
+            <BackIcon className="w-4 h-4 rotate-180" strokeWidth={2.2} />
           </button>
         </div>
       </header>
 
       {loading ? (
         <div className="flex-1 flex items-center justify-center">
-          <div className="w-6 h-6 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
+          <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto pb-24">
+        <div className="flex-1 overflow-y-auto pb-28 md:pb-12">
+          <div className="px-5 md:px-8 pt-1 max-w-6xl grid grid-cols-1 gap-2.5 md:gap-4 md:grid-cols-2 items-start">
 
+          {/* Left column */}
+          <div className="space-y-2.5 md:space-y-4">
           {/* Hero revenue card */}
-          <div className="mx-4 mt-4 rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #2D5A3D 0%, #1a3528 100%)' }}>
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-white/70 text-xs font-medium uppercase tracking-widest">Pendapatan {format(new Date(selectedMonth + '-01'), 'MMM yyyy', { locale: id })}</p>
-                <p className="text-3xl font-bold mt-1">{formatShort(metrics.totalRev)}</p>
-                <p className="text-white/50 text-xs mt-0.5">{formatPrice(metrics.totalRev)}</p>
-              </div>
+          <div className="rounded-[26px] bg-accent text-accent-ink p-5 md:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-accent-ink/55">
+                Pendapatan {format(new Date(selectedMonth + '-01'), 'MMM yyyy', { locale: id })}
+              </p>
               {metrics.momGrowth !== null && (
-                <span className="text-xs font-bold px-2 py-1 rounded-full mt-1 flex-shrink-0"
-                  style={{
-                    background: metrics.momGrowth >= 0 ? 'rgba(74,220,128,0.2)' : 'rgba(248,113,113,0.2)',
-                    color: metrics.momGrowth >= 0 ? '#4ade80' : '#f87171',
-                  }}>
+                <span className={`flex-shrink-0 text-[11px] font-bold px-2 py-1 rounded-full bg-white/80 ${metrics.momGrowth >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                   {metrics.momGrowth >= 0 ? '+' : ''}{metrics.momGrowth}% vs {format(subMonths(new Date(selectedMonth + '-01'), 1), 'MMM', { locale: id })}
                 </span>
               )}
             </div>
-
-            {/* All-time total */}
-            <div className="mt-3 pt-3 border-t border-white/10">
-              <div className="flex items-center justify-between">
-                <p className="text-white/50 text-xs">Total Semua Waktu</p>
-                <p className="text-white/90 text-sm font-bold">{formatShort(allTimeRev)}</p>
-              </div>
-            </div>
+            <p className="text-[40px] md:text-[44px] font-extrabold tracking-tight leading-none mt-2 tnum">{formatShort(metrics.totalRev)}</p>
+            <p className="text-[12px] text-accent-ink/50 mt-1 tnum">{formatPrice(metrics.totalRev)}</p>
 
             {/* Revenue split */}
             {metrics.totalRev > 0 && (
-              <div className="mt-2">
-                <div className="flex h-1.5 rounded-full overflow-hidden gap-px">
-                  <div className="rounded-full bg-white/70 transition-all"
+              <div className="mt-4">
+                <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5">
+                  <div className="rounded-full bg-accent-ink transition-all"
                     style={{ width: `${Math.round((metrics.bookingRev / metrics.totalRev) * 100)}%` }} />
-                  <div className="rounded-full bg-purple-400/70 transition-all"
+                  <div className="rounded-full bg-accent-ink/20 transition-all"
                     style={{ width: `${Math.round((metrics.pkgRev / metrics.totalRev) * 100)}%` }} />
                 </div>
-                <div className="flex justify-between mt-1">
-                  <p className="text-white/50 text-[10px]">Kunjungan {Math.round((metrics.bookingRev / metrics.totalRev) * 100)}%</p>
-                  <p className="text-purple-300/70 text-[10px]">Paket {Math.round((metrics.pkgRev / metrics.totalRev) * 100)}%</p>
+                <div className="flex justify-between mt-1.5 text-[10.5px] text-accent-ink/55 tnum">
+                  <p>Kunjungan {Math.round((metrics.bookingRev / metrics.totalRev) * 100)}%</p>
+                  <p>Paket {Math.round((metrics.pkgRev / metrics.totalRev) * 100)}%</p>
                 </div>
               </div>
             )}
 
-            <div className="flex gap-4 mt-3 pt-3 border-t border-white/15">
+            <div className="grid grid-cols-3 mt-4 pt-4 border-t border-accent-ink/10">
               <div>
-                <p className="text-white/60 text-xs">Kunjungan</p>
-                <p className="text-white font-semibold text-sm">{formatShort(metrics.bookingRev)}</p>
+                <p className="text-[11px] text-accent-ink/55">Kunjungan</p>
+                <p className="text-[14px] font-bold mt-0.5 tnum">{formatShort(metrics.bookingRev)}</p>
               </div>
-              <div className="w-px bg-white/15" />
               <div>
-                <p className="text-white/60 text-xs">Paket</p>
-                <p className="text-white font-semibold text-sm">{formatShort(metrics.pkgRev)}</p>
+                <p className="text-[11px] text-accent-ink/55">Paket</p>
+                <p className="text-[14px] font-bold mt-0.5 tnum">{formatShort(metrics.pkgRev)}</p>
               </div>
-              <div className="w-px bg-white/15" />
               <div>
-                <p className="text-white/60 text-xs">Rata-rata</p>
-                <p className="text-white font-semibold text-sm">{formatShort(metrics.avg)}</p>
+                <p className="text-[11px] text-accent-ink/55">Rata-rata</p>
+                <p className="text-[14px] font-bold mt-0.5 tnum">{formatShort(metrics.avg)}</p>
               </div>
+            </div>
+
+            {/* All-time total */}
+            <div className="flex items-center justify-between mt-4 pt-3 border-t border-accent-ink/10">
+              <p className="text-[11px] text-accent-ink/55">Total semua waktu</p>
+              <p className="text-[13px] font-bold tnum">{formatShort(allTimeRev)}</p>
             </div>
           </div>
 
           {/* Stat tiles — 2x2 */}
-          <div className="grid grid-cols-2 gap-3 mx-4 mt-3">
-            <div className="bg-white rounded-2xl p-4">
-              <p className="text-2xl font-bold text-[#2D5A3D]">{metrics.completedCount}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Kunjungan Selesai</p>
+          <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+            <div className={`${card} p-4`}>
+              <p className="text-[26px] font-extrabold text-zinc-900 tnum leading-none">{metrics.completedCount}</p>
+              <p className="text-[12px] text-zinc-500 mt-1.5">Kunjungan selesai</p>
             </div>
-            <div className="bg-white rounded-2xl p-4">
-              <p className="text-2xl font-bold text-blue-600">{metrics.confirmedCount}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Mendatang</p>
+            <div className={`${card} p-4`}>
+              <p className="text-[26px] font-extrabold text-zinc-900 tnum leading-none">{metrics.confirmedCount}</p>
+              <p className="text-[12px] text-zinc-500 mt-1.5">Mendatang</p>
             </div>
-            <div className="bg-white rounded-2xl p-4">
-              <div className="flex items-end gap-1.5">
-                <p className="text-2xl font-bold text-red-500">{metrics.cancelledCount}</p>
+            <div className={`${card} p-4`}>
+              <p className="text-[26px] font-extrabold text-zinc-900 tnum leading-none">
+                {metrics.cancelledCount}
                 {metrics.cancelRate > 0 && (
-                  <p className="text-xs text-red-400 mb-0.5">{metrics.cancelRate}%</p>
+                  <span className="ml-1.5 text-[13px] font-semibold text-red-500">{metrics.cancelRate}%</span>
                 )}
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">Dibatalkan</p>
+              </p>
+              <p className="text-[12px] text-zinc-500 mt-1.5">Dibatalkan</p>
             </div>
-            <div className="bg-white rounded-2xl p-4">
-              <p className="text-2xl font-bold text-purple-600">{metrics.pkgCount}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Paket Terjual</p>
+            <div className={`${card} p-4`}>
+              <p className="text-[26px] font-extrabold text-zinc-900 tnum leading-none">{metrics.pkgCount}</p>
+              <p className="text-[12px] text-zinc-500 mt-1.5">Paket terjual</p>
             </div>
           </div>
 
           {/* Outstanding DP alert */}
           {metrics.outstanding.length > 0 && (
-            <div className="mx-4 mt-3 p-4 rounded-2xl bg-orange-50 border border-orange-200">
-              <div className="flex items-center gap-2 mb-2">
-                <svg className="w-4 h-4 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="p-4 rounded-[22px] bg-amber-50 border border-amber-200/70">
+              <div className="flex items-center gap-2 mb-2.5">
+                <svg className="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <p className="text-sm font-semibold text-orange-800">
-                  {metrics.outstanding.length} tagihan sisa · {formatShort(metrics.outstandingTotal)}
+                <p className="text-[13.5px] font-bold text-amber-800">
+                  {metrics.outstanding.length} tagihan sisa · <span className="tnum">{formatShort(metrics.outstandingTotal)}</span>
                 </p>
               </div>
               <div className="space-y-1.5">
                 {metrics.outstanding.slice(0, 3).map(b => (
-                  <div key={b.id} className="flex justify-between items-center text-xs">
-                    <span className="text-orange-700 font-medium">{b.customer?.name}</span>
-                    <span className="text-orange-600 font-semibold">{formatPrice(bookingTotal(b) - b.dp_amount)}</span>
+                  <div key={b.id} className="flex justify-between items-center text-[12.5px]">
+                    <span className="text-amber-800 font-medium truncate pr-3">{b.customer?.name}</span>
+                    <span className="text-amber-700 font-semibold tnum flex-shrink-0">{formatPrice(bookingTotal(b) - b.dp_amount)}</span>
                   </div>
                 ))}
                 {metrics.outstanding.length > 3 && (
-                  <p className="text-xs text-orange-500">+{metrics.outstanding.length - 3} lainnya</p>
+                  <p className="text-[12px] text-amber-600">+{metrics.outstanding.length - 3} lainnya</p>
                 )}
               </div>
             </div>
           )}
+          </div>
 
+          {/* Right column */}
+          <div className="space-y-2.5 md:space-y-4">
           {/* 6-month trend */}
-          <div className="mx-4 mt-4 bg-white rounded-2xl p-4">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm font-bold text-gray-900">Tren 6 Bulan</p>
-              <p className="text-xs text-gray-400">Total: {formatShort(trendData.reduce((s, d) => s + d.revenue, 0))}</p>
+          <div className={`${card} p-4 md:p-5`}>
+            <div className="flex items-baseline justify-between">
+              <p className="text-[14px] font-bold text-zinc-900">Tren 6 bulan</p>
+              <p className="text-[11.5px] text-zinc-400 tnum">Total {formatShort(trendData.reduce((s, d) => s + d.revenue, 0))}</p>
             </div>
-            <div className="flex items-end gap-1.5 h-32">
+            <div className="flex items-end gap-2 h-32 md:h-40 mt-3">
               {trendData.map(({ month, revenue }) => {
-                const heightPx = revenue > 0 ? Math.max((revenue / maxTrend) * 72, 4) : 4
                 const isSelected = month === selectedMonth
                 const label = format(new Date(month + '-01'), 'MMM', { locale: id })
+                const pct = revenue > 0 ? Math.max((revenue / maxTrend) * 100, 6) : 6
                 return (
                   <button key={month} onClick={() => { setSelectedMonth(month); setTxnExpanded(false) }}
-                    className="flex-1 flex flex-col items-center justify-end h-full gap-1">
-                    <span className="text-[9px] font-semibold" style={{ color: isSelected ? '#2D5A3D' : '#9ca3af' }}>
+                    className="flex-1 flex flex-col items-center justify-end h-full gap-1.5 group">
+                    <span className={`text-[9.5px] font-semibold tnum ${isSelected ? 'text-accent-ink' : 'text-zinc-400'}`}>
                       {formatShort(revenue)}
                     </span>
-                    <div className="w-full rounded-t-lg transition-all"
-                      style={{ height: `${heightPx}px`, background: isSelected ? '#2D5A3D' : '#E8F0EA', minHeight: '4px' }} />
-                    <span className="text-[10px] font-medium capitalize"
-                      style={{ color: isSelected ? '#2D5A3D' : '#9ca3af' }}>
+                    <div className="w-full flex-1 flex items-end">
+                      <div
+                        className={`w-full rounded-lg transition-all ${isSelected ? '' : 'bg-zinc-200 group-active:bg-zinc-300 md:group-hover:bg-zinc-300'}`}
+                        style={{ height: `${pct}%`, background: isSelected ? '#A9C6FA' : undefined }}
+                      />
+                    </div>
+                    <span className={`text-[10.5px] capitalize ${isSelected ? 'font-bold text-accent-ink' : 'font-semibold text-zinc-400'}`}>
                       {label}
                     </span>
                   </button>
@@ -453,23 +457,22 @@ export default function DashboardPage() {
 
           {/* Service breakdown */}
           {metrics.svcBreakdown.length > 0 && (
-            <div className="mx-4 mt-3 bg-white rounded-2xl p-4">
-              <p className="text-sm font-bold text-gray-900 mb-3">Per Layanan</p>
-              <div className="space-y-3">
+            <div className={`${card} p-4 md:p-5`}>
+              <p className="text-[14px] font-bold text-zinc-900 mb-3.5">Per layanan</p>
+              <div className="space-y-3.5">
                 {metrics.svcBreakdown.map((s, i) => {
                   const barWidth = Math.round((s.count / metrics.maxSvcCount) * 100)
-                  const colors = ['#2D5A3D', '#4a7c5e', '#6a9e80', '#8ebfa3', '#b0d8c0']
-                  const color = colors[Math.min(i, colors.length - 1)]
+                  const color = svcColors[Math.min(i, svcColors.length - 1)]
                   return (
                     <div key={s.name}>
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm font-medium text-gray-800">{s.name}</span>
-                        <div className="text-right">
-                          <span className="text-xs font-semibold text-gray-600">{s.count}x</span>
-                          <span className="text-xs text-gray-400 ml-2">{formatShort(s.revenue)}</span>
+                      <div className="flex justify-between items-center mb-1.5 gap-3">
+                        <span className="text-[13.5px] font-semibold text-zinc-800 truncate">{s.name}</span>
+                        <div className="text-right flex-shrink-0 tnum">
+                          <span className="text-[12px] font-bold text-zinc-700">{s.count}x</span>
+                          <span className="text-[12px] text-zinc-400 ml-2">{formatShort(s.revenue)}</span>
                         </div>
                       </div>
-                      <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
                         <div className="h-full rounded-full transition-all" style={{ width: `${barWidth}%`, background: color }} />
                       </div>
                     </div>
@@ -478,33 +481,28 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
+          </div>
 
           {/* Combined transaction list */}
           {transactions.length > 0 && (
-            <div className="mx-4 mt-3 bg-white rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-bold text-gray-900">Riwayat Transaksi</p>
-                <span className="text-xs text-gray-400">{transactions.length} transaksi</span>
+            <div className={`${card} p-4 md:p-5 md:col-span-2`}>
+              <div className="flex items-baseline justify-between mb-1">
+                <p className="text-[14px] font-bold text-zinc-900">Riwayat transaksi</p>
+                <span className="text-[11.5px] text-zinc-400 tnum">{transactions.length} transaksi</span>
               </div>
-              <div className="space-y-0">
-                {visibleTxns.map((txn, i) => (
-                  <div key={txn.id}
-                    className={`flex items-start gap-3 py-3 ${i < visibleTxns.length - 1 ? 'border-b border-gray-50' : ''}`}>
-                    <div className="flex-shrink-0 mt-0.5">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
-                        style={txn.type === 'booking'
-                          ? { background: '#E8F0EA', color: '#2D5A3D' }
-                          : { background: '#f3e8ff', color: '#7c3aed' }}>
-                        {txn.type === 'booking' ? 'Janji' : 'Paket'}
-                      </span>
-                    </div>
+              <div className="md:grid md:grid-cols-2 md:gap-x-8">
+                {visibleTxns.map(txn => (
+                  <div key={txn.id} className="flex items-center gap-3 py-3 border-b border-zinc-100 last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+                    <span className={`flex-shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${txn.type === 'booking' ? 'bg-accent text-accent-ink' : 'bg-violet-100 text-violet-700'}`}>
+                      {txn.type === 'booking' ? 'Janji' : 'Paket'}
+                    </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{txn.customerName}</p>
-                      <p className="text-xs text-gray-500 truncate">{txn.label}</p>
+                      <p className="text-[14px] font-semibold text-zinc-900 truncate">{txn.customerName}</p>
+                      <p className="text-[12px] text-zinc-500 truncate">{txn.label}</p>
                     </div>
                     <div className="flex-shrink-0 text-right">
-                      <p className="text-sm font-bold text-[#2D5A3D]">{formatShort(txn.amount)}</p>
-                      <p className="text-[10px] text-gray-400">
+                      <p className="text-[14px] font-bold text-zinc-900 tnum">{formatShort(txn.amount)}</p>
+                      <p className="text-[10.5px] text-zinc-400">
                         {format(parseISO(txn.date), 'd MMM', { locale: id })}
                       </p>
                     </div>
@@ -514,11 +512,11 @@ export default function DashboardPage() {
               {transactions.length > TXN_PREVIEW && (
                 <button
                   onClick={() => setTxnExpanded(v => !v)}
-                  className="mt-2 w-full py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-500 font-medium active:bg-gray-50 flex items-center justify-center gap-1"
+                  className="mt-2 w-full h-10 rounded-2xl bg-zinc-50 text-[12.5px] text-zinc-600 font-semibold active:bg-zinc-100 md:hover:bg-zinc-100 flex items-center justify-center gap-1"
                 >
                   {txnExpanded
-                    ? <>Sembunyikan <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg></>
-                    : <>+{transactions.length - TXN_PREVIEW} transaksi lainnya <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg></>
+                    ? <>Sembunyikan <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 15l7-7 7 7" /></svg></>
+                    : <>+{transactions.length - TXN_PREVIEW} transaksi lainnya <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 9l-7 7-7-7" /></svg></>
                   }
                 </button>
               )}
@@ -527,13 +525,16 @@ export default function DashboardPage() {
 
           {/* Empty state */}
           {metrics.completedCount === 0 && metrics.pkgCount === 0 && (
-            <div className="flex flex-col items-center py-16 text-gray-400 gap-2">
-              <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-              <p className="text-sm">Belum ada data untuk {monthLabel}</p>
+            <div className="md:col-span-2 flex flex-col items-center py-16 text-zinc-400 gap-3">
+              <div className="w-14 h-14 rounded-2xl bg-zinc-100 flex items-center justify-center">
+                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium">Belum ada data untuk {monthLabel}</p>
             </div>
           )}
+          </div>
         </div>
       )}
 

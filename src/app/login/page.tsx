@@ -30,39 +30,39 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-10">
-          <div className="w-40 h-40 rounded-2xl overflow-hidden bg-[#2D5A3D]">
-            <Image
-              src="/logo.jpeg"
-              alt="Loome"
-              width={160}
-              height={160}
-              className="w-full h-full object-cover"
-              priority
-            />
-          </div>
-        </div>
+  const input =
+    'w-full h-12 px-4 rounded-2xl bg-zinc-100 text-[15px] text-zinc-900 placeholder:text-zinc-400 border border-transparent focus:outline-none focus:bg-white focus:border-accent-line focus:ring-4 focus:ring-accent transition-colors'
 
-        <h1 className="text-2xl font-semibold text-gray-900 text-center mb-1">
-          Admin Panel
+  return (
+    <div className="min-h-[100dvh] bg-white md:bg-zinc-50 flex flex-col items-center justify-center px-6">
+      <div className="w-full max-w-sm md:max-w-md md:bg-white md:border md:border-zinc-200/70 md:rounded-[28px] md:p-10">
+        <Image
+          src="/brand/logo-black.png"
+          alt="Loome Laser Hair Removal"
+          width={900}
+          height={292}
+          className="h-12 w-auto mb-10"
+          priority
+        />
+
+        <h1 className="text-[28px] font-extrabold tracking-tight leading-none text-zinc-900">
+          Selamat datang
         </h1>
-        <p className="text-sm text-gray-500 text-center mb-8">
-          Loome Hair Removal & Etc
+        <p className="text-[14px] text-zinc-500 mt-2 mb-8">
+          Masuk ke Admin Panel Loome
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="username" className="block text-[13px] font-semibold text-zinc-700 mb-1.5">
               Username
             </label>
             <input
+              id="username"
               type="text"
               value={username}
               onChange={e => setUsername(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#2D5A3D] focus:border-transparent text-base"
+              className={input}
               placeholder="Username"
               autoComplete="username"
               required
@@ -70,14 +70,15 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="password" className="block text-[13px] font-semibold text-zinc-700 mb-1.5">
               Password
             </label>
             <input
+              id="password"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#2D5A3D] focus:border-transparent text-base"
+              className={input}
               placeholder="Password"
               autoComplete="current-password"
               required
@@ -85,13 +86,13 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p className="text-sm text-red-500 text-center">{error}</p>
+            <p className="text-[13px] font-medium text-red-600 bg-red-50 rounded-xl px-3 py-2">{error}</p>
           )}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-60 active:opacity-80 transition-opacity mt-2"
+            className="w-full h-12 !mt-6 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] disabled:opacity-60 active:opacity-80 md:hover:bg-zinc-800 transition-colors"
           >
             {loading ? 'Masuk...' : 'Masuk'}
           </button>

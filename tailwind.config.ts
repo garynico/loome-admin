@@ -8,20 +8,18 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+      },
       colors: {
-        brand: {
-          DEFAULT: '#2D5A3D',
-          50: '#f0f7f2',
-          100: '#d8eade',
-          light: '#E8F0EA',
-          200: '#b3d4bc',
-          300: '#7fb892',
-          400: '#4f9a65',
-          500: '#2D5A3D',
-          600: '#265034',
-          700: '#1f422b',
-          800: '#183422',
-          900: '#102619',
+        // Monochrome base: near-black ink for text and main buttons
+        ink: '#18181B',
+        // Pastel blue marks whatever is selected or highlighted
+        accent: {
+          DEFAULT: '#D6E6FF',
+          soft: '#EEF4FF',
+          line: '#A9C6FA',
+          ink: '#0B1B3A',
         },
       },
     },

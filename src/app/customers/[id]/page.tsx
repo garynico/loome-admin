@@ -133,17 +133,17 @@ export default function CustomerProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-white">
-        <div className="w-6 h-6 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
+      <div className="flex items-center justify-center h-[100dvh] bg-white">
+        <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
       </div>
     )
   }
 
   if (!customer) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-white gap-3">
-        <p className="text-gray-500">Pelanggan tidak ditemukan</p>
-        <button onClick={() => router.push('/customers')} className="text-sm text-[#2D5A3D]">Kembali</button>
+      <div className="flex flex-col items-center justify-center h-[100dvh] bg-white gap-3">
+        <p className="text-zinc-500">Pelanggan tidak ditemukan</p>
+        <button onClick={() => router.push('/customers')} className="h-10 px-4 rounded-full bg-zinc-100 text-[13.5px] font-semibold text-zinc-900">Kembali</button>
       </div>
     )
   }
@@ -167,26 +167,27 @@ export default function CustomerProfilePage() {
   ) : null
 
   return (
-    <div className="flex flex-col h-screen bg-white">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-gray-100">
-        <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 active:bg-gray-100 rounded-lg">
+    <div className="flex flex-col h-[100dvh] bg-white">
+      <header className="flex-shrink-0 page-narrow pt-4 md:pt-8 pb-1 flex items-center gap-2">
+        <button onClick={() => router.back()} aria-label="Kembali" className="w-10 h-10 rounded-full flex items-center justify-center -ml-1 bg-zinc-100 text-zinc-700 active:bg-zinc-200 md:hover:bg-zinc-200">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-gray-900 flex-1">Profil Pelanggan</h1>
+        <h1 className="sr-only">Profil Pelanggan</h1>
+        <div className="flex-1" />
         {customer.is_deleted ? (
-          <button onClick={handleRestore} disabled={deleting} className="px-3 py-1.5 text-xs font-semibold text-[#2D5A3D] bg-[#E8F0EA] rounded-lg active:opacity-80 disabled:opacity-50">
+          <button onClick={handleRestore} disabled={deleting} className="h-10 px-4 text-[13px] font-semibold text-accent-ink bg-accent rounded-full active:opacity-80 disabled:opacity-50">
             Pulihkan
           </button>
         ) : (
           <>
-            <button onClick={startEdit} className="p-2 text-gray-400 active:bg-gray-100 rounded-lg">
+            <button onClick={startEdit} aria-label="Ubah profil" className="w-10 h-10 rounded-full flex items-center justify-center bg-zinc-100 text-zinc-700 active:bg-zinc-200 md:hover:bg-zinc-200">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             </button>
-            <button onClick={handleDelete} disabled={deleting} className="p-2 text-red-400 active:bg-red-50 rounded-lg">
+            <button onClick={handleDelete} disabled={deleting} aria-label="Hapus pelanggan" className="w-10 h-10 rounded-full flex items-center justify-center bg-red-50 text-red-500 active:bg-red-100 md:hover:bg-red-100 disabled:opacity-50">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
@@ -195,42 +196,42 @@ export default function CustomerProfilePage() {
         )}
       </header>
 
-      <div className="flex-1 overflow-y-auto pb-24">
+      <div className="flex-1 overflow-y-auto pb-12">
         {/* Profile card */}
-        <div className="px-4 py-6 border-b border-gray-100">
+        <div className="page-narrow pt-4 pb-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-[#E8F0EA] flex items-center justify-center">
-              <span className="text-2xl font-bold text-[#2D5A3D]">{customer.name.charAt(0).toUpperCase()}</span>
+            <div className="w-16 h-16 rounded-full bg-zinc-100 flex items-center justify-center flex-shrink-0">
+              <span className="text-2xl font-extrabold text-zinc-700">{customer.name.charAt(0).toUpperCase()}</span>
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-gray-900">{customer.name}</h2>
+                <h2 className="text-[26px] font-extrabold tracking-tight leading-tight text-zinc-900">{customer.name}</h2>
                 {customer.is_deleted && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-500">Dihapus</span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-600">Dihapus</span>
                 )}
                 {customer.gender && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: customer.gender === 'female' ? '#fce7f3' : '#eff6ff', color: customer.gender === 'female' ? '#be185d' : '#1d4ed8' }}>
+                  <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${customer.gender === 'female' ? 'bg-rose-50 text-rose-600' : 'bg-sky-50 text-sky-700'}`}>
                     {customer.gender === 'female' ? '♀ Wanita' : '♂ Pria'}
                   </span>
                 )}
               </div>
-              <p className="text-sm text-gray-500 mt-0.5">{customer.phone}</p>
+              <p className="text-[14px] text-zinc-500 mt-1 tnum">{customer.phone}</p>
             </div>
           </div>
 
-          <div className="flex gap-3 mt-5">
+          <div className="flex gap-2.5 mt-5">
             <a
               href={waReminderMsg ? `https://wa.me/${waPhone}?text=${waReminderMsg}` : `https://wa.me/${waPhone}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#25D366] text-white text-sm font-semibold active:opacity-80"
+              className="flex-1 flex items-center justify-center gap-2 h-11 rounded-2xl bg-[#25D366] text-white text-[14px] font-semibold active:opacity-80"
             >
               {WA_ICON}
               {waReminderMsg ? 'Reminder WA' : 'WhatsApp'}
             </a>
             <button
               onClick={() => router.push(`/bookings/new?customer_id=${customer.id}&customer_name=${encodeURIComponent(customer.name)}${customer.gender ? `&customer_gender=${customer.gender}` : ''}`)}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#2D5A3D] text-white text-sm font-semibold active:opacity-80"
+              className="flex-1 flex items-center justify-center gap-2 h-11 rounded-2xl bg-zinc-900 text-white text-[14px] font-semibold active:opacity-80"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
@@ -240,13 +241,13 @@ export default function CustomerProfilePage() {
           </div>
 
           {nextBooking && (
-            <div className="mt-3 p-3 rounded-xl bg-[#E8F0EA] flex items-center gap-2">
-              <svg className="w-4 h-4 text-[#2D5A3D] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="mt-3 p-3.5 rounded-2xl bg-accent flex items-center gap-3">
+              <svg className="w-5 h-5 text-accent-ink flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-[#2D5A3D]">Janji mendatang</p>
-                <p className="text-xs text-[#2D5A3D] truncate">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-accent-ink/55">Janji mendatang</p>
+                <p className="text-[13px] font-semibold text-accent-ink truncate mt-0.5">
                   {nextBooking.date ? format(parseISO(nextBooking.date), 'd MMM yyyy', { locale: id }) : 'Jadwal TBD'}{nextBooking.time ? ` · ${nextBooking.time.slice(0, 5)}` : ''} · {nextBooking.services?.length ? nextBooking.services.map(s => s.name).join(', ') : nextBooking.service?.name}
                 </p>
               </div>
@@ -255,29 +256,29 @@ export default function CustomerProfilePage() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 px-4 py-4 border-b border-gray-100">
-          <div className="bg-[#E8F0EA] rounded-2xl p-3">
-            <p className="text-2xl font-bold text-[#2D5A3D]">{completedBookings.length}</p>
-            <p className="text-xs text-[#2D5A3D] font-medium mt-0.5">Kunjungan</p>
+        <div className="grid grid-cols-3 gap-2.5 page-narrow pb-6">
+          <div className="rounded-[20px] border border-zinc-200/70 p-3.5">
+            <p className="text-[24px] font-extrabold text-zinc-900 leading-none tnum">{completedBookings.length}</p>
+            <p className="text-[12px] text-zinc-500 mt-1.5">Kunjungan</p>
           </div>
-          <div className="bg-blue-50 rounded-2xl p-3">
-            <p className="text-2xl font-bold text-blue-600">{upcomingBookings.length}</p>
-            <p className="text-xs text-blue-500 font-medium mt-0.5">Mendatang</p>
+          <div className="rounded-[20px] border border-zinc-200/70 p-3.5">
+            <p className="text-[24px] font-extrabold text-zinc-900 leading-none tnum">{upcomingBookings.length}</p>
+            <p className="text-[12px] text-zinc-500 mt-1.5">Mendatang</p>
           </div>
-          <div className="bg-gray-50 rounded-2xl p-3">
-            <p className="text-sm font-bold text-gray-900 leading-tight">{topService ?? '—'}</p>
-            <p className="text-xs text-gray-500 font-medium mt-0.5">Favorit</p>
+          <div className="rounded-[20px] border border-zinc-200/70 p-3.5 min-w-0">
+            <p className="text-[13px] font-bold text-zinc-900 leading-tight line-clamp-2">{topService ?? '—'}</p>
+            <p className="text-[12px] text-zinc-500 mt-1.5">Favorit</p>
           </div>
         </div>
 
         {/* Admin notes */}
-        <div className="px-4 py-4 border-b border-gray-100">
+        <div className="page-narrow py-5 border-t border-zinc-100">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-semibold text-gray-700">Catatan Admin</h3>
+            <h3 className="text-[15px] font-bold text-zinc-900">Catatan Admin</h3>
             {!editingNotes && (
               <button
                 onClick={() => { setNotesInput(customer.notes ?? ''); setEditingNotes(true) }}
-                className="text-xs text-[#2D5A3D] font-semibold active:opacity-70"
+                className="h-8 px-3 rounded-full bg-zinc-100 text-[12px] text-zinc-700 font-semibold active:bg-zinc-200"
               >
                 {customer.notes ? 'Edit' : '+ Tambah'}
               </button>
@@ -290,62 +291,62 @@ export default function CustomerProfilePage() {
                 onChange={e => setNotesInput(e.target.value)}
                 rows={3}
                 autoFocus
-                className="w-full px-3 py-2.5 rounded-xl border border-[#2D5A3D] bg-gray-50 text-sm text-gray-900 focus:outline-none resize-none"
+                className="field text-[14px] resize-none"
                 placeholder="Contoh: kulit sensitif, alergi X, referral dari Y..."
               />
               <div className="flex gap-2">
                 <button
                   onClick={saveNotes}
                   disabled={notesSaving}
-                  className="flex-1 py-2 rounded-xl bg-[#2D5A3D] text-white text-sm font-semibold disabled:opacity-50 active:opacity-80"
+                  className="flex-1 h-10 rounded-2xl bg-zinc-900 text-white text-[14px] font-semibold disabled:opacity-50 active:opacity-80"
                 >
                   {notesSaving ? 'Menyimpan...' : 'Simpan'}
                 </button>
                 <button
                   onClick={() => setEditingNotes(false)}
-                  className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 active:bg-gray-50"
+                  className="px-5 h-10 rounded-2xl border border-zinc-200 text-[14px] font-semibold text-zinc-600 active:bg-zinc-50"
                 >
                   Batal
                 </button>
               </div>
             </div>
           ) : customer.notes ? (
-            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{customer.notes}</p>
+            <p className="text-[14px] text-zinc-700 leading-relaxed whitespace-pre-wrap">{customer.notes}</p>
           ) : (
-            <p className="text-sm text-gray-400">Belum ada catatan</p>
+            <p className="text-sm text-zinc-400">Belum ada catatan</p>
           )}
         </div>
 
         {/* Active packages */}
         {customerPackages.filter(cp => cp.status === 'active').length > 0 && (
-          <div className="px-4 py-4 border-b border-gray-100">
+          <div className="page-narrow py-5 border-t border-zinc-100">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700">Paket Aktif</h3>
-              <button onClick={goToBuatJanji} className="text-xs text-[#2D5A3D] font-semibold active:opacity-70">+ Beli Paket</button>
+              <h3 className="text-[15px] font-bold text-zinc-900">Paket Aktif</h3>
+              <button onClick={goToBuatJanji} className="h-8 px-3 rounded-full bg-violet-50 text-[12px] text-violet-700 font-semibold active:bg-violet-100">+ Beli Paket</button>
             </div>
             <div className="space-y-2">
               {customerPackages.filter(cp => cp.status === 'active').map(cp => {
                 const remaining = cp.sessions_total - cp.sessions_used
                 const pct = Math.round((cp.sessions_used / cp.sessions_total) * 100)
                 return (
-                  <div key={cp.id} className="p-3.5 rounded-2xl border border-gray-100 bg-gray-50">
+                  <div key={cp.id} className="p-4 rounded-[20px] border border-zinc-200/80 bg-white">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 truncate">{cp.package_name}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
+                        <p className="text-sm font-semibold text-zinc-900 truncate">{cp.package_name}</p>
+                        <p className="text-xs text-zinc-500 mt-0.5">
                           {cp.service?.name ? `${cp.service.name} · ` : ''}
                           Dibeli {format(parseISO(cp.purchased_at.slice(0, 10)), 'd MMM yyyy', { locale: id })}
                         </p>
                       </div>
-                      <span className="text-sm font-bold text-[#2D5A3D] flex-shrink-0">{remaining} sesi</span>
+                      <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 flex-shrink-0 tnum">{remaining} sesi</span>
                     </div>
                     <div className="mt-2.5">
-                      <div className="flex items-center justify-between text-[10px] text-gray-400 mb-1">
+                      <div className="flex items-center justify-between text-[10px] text-zinc-400 mb-1">
                         <span>{cp.sessions_used} digunakan</span>
                         <span>{cp.sessions_total} total</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-gray-200 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#2D5A3D]" style={{ width: `${pct}%` }} />
+                      <div className="h-1.5 rounded-full bg-zinc-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-violet-500" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   </div>
@@ -356,18 +357,18 @@ export default function CustomerProfilePage() {
         )}
 
         {customerPackages.filter(cp => cp.status === 'active').length === 0 && (
-          <div className="px-4 pt-4 border-b border-gray-100 pb-4">
+          <div className="page-narrow py-5 border-t border-zinc-100">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="text-sm font-semibold text-gray-700">Paket</h3>
-              <button onClick={goToBuatJanji} className="text-xs text-[#2D5A3D] font-semibold active:opacity-70">+ Beli Paket</button>
+              <h3 className="text-[15px] font-bold text-zinc-900">Paket</h3>
+              <button onClick={goToBuatJanji} className="h-8 px-3 rounded-full bg-violet-50 text-[12px] text-violet-700 font-semibold active:bg-violet-100">+ Beli Paket</button>
             </div>
-            <p className="text-xs text-gray-400 py-2">Tidak ada paket aktif</p>
+            <p className="text-[13px] text-zinc-400 py-2">Tidak ada paket aktif</p>
           </div>
         )}
 
         {/* Session history — bookings and package purchases merged, newest first */}
-        <div className="px-4 py-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Riwayat Kunjungan</h3>
+        <div className="page-narrow py-5 border-t border-zinc-100">
+          <h3 className="text-[15px] font-bold text-zinc-900 mb-3">Riwayat Kunjungan</h3>
           {(() => {
             type TimelineItem =
               | { kind: 'booking'; sortKey: string; booking: BookingWithRelations }
@@ -386,7 +387,7 @@ export default function CustomerProfilePage() {
             const timeline = [...bookingItems, ...packageItems].sort((a, b) => b.sortKey.localeCompare(a.sortKey))
 
             if (timeline.length === 0) {
-              return <p className="text-sm text-gray-400 text-center py-8">Belum ada kunjungan</p>
+              return <p className="text-sm text-zinc-400 text-center py-8">Belum ada kunjungan</p>
             }
 
             return (
@@ -398,37 +399,37 @@ export default function CustomerProfilePage() {
                       <button
                         key={`b-${b.id}`}
                         onClick={() => router.push(`/bookings/${b.id}`)}
-                        className="w-full flex items-center gap-3 p-3 rounded-xl border border-gray-100 active:bg-gray-50 text-left"
+                        className="w-full flex items-center gap-3 p-3 rounded-2xl border border-zinc-200/80 bg-white active:bg-zinc-50 md:hover:border-zinc-300 transition-colors text-left"
                       >
                         <div className="flex flex-col items-center w-10 flex-shrink-0">
                           {b.date ? (
                             <>
-                              <span className="text-[11px] font-bold text-[#2D5A3D]">
+                              <span className="text-[10.5px] font-bold text-zinc-400 tracking-wide">
                                 {format(parseISO(b.date), 'MMM', { locale: id }).toUpperCase()}
                               </span>
-                              <span className="text-lg font-bold text-gray-900 leading-none">
+                              <span className="text-lg font-bold text-zinc-900 leading-none">
                                 {format(parseISO(b.date), 'd')}
                               </span>
-                              <span className="text-[10px] text-gray-400">
+                              <span className="text-[10px] text-zinc-400">
                                 {format(parseISO(b.date), 'yyyy')}
                               </span>
                             </>
                           ) : (
-                            <span className="text-[10px] font-semibold text-orange-400 text-center leading-tight">TBD</span>
+                            <span className="text-[10.5px] font-bold text-amber-500 text-center leading-tight">TBD</span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-gray-900 truncate">{b.service?.name ?? 'Layanan dihapus'}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">
+                          <p className="text-sm font-semibold text-zinc-900 truncate">{b.service?.name ?? 'Layanan dihapus'}</p>
+                          <p className="text-xs text-zinc-500 mt-0.5">
                             {b.time?.slice(0, 5) ?? 'Jadwal TBD'}
                             {b.custom_price != null ? ` · ${formatPrice(b.custom_price)}` : b.service?.price ? ` · ${formatPrice(b.service.price)}` : ''}
                           </p>
                         </div>
                         <span
-                          className="text-[10px] font-medium px-2 py-1 rounded-full flex-shrink-0"
+                          className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
                           style={{
-                            background: b.status === 'confirmed' ? '#E8F0EA' : b.status === 'completed' ? '#f0fdf4' : '#fef2f2',
-                            color: b.status === 'confirmed' ? '#2D5A3D' : b.status === 'completed' ? '#16a34a' : '#dc2626',
+                            background: b.status === 'confirmed' ? '#D6E6FF' : b.status === 'completed' ? '#ECFDF5' : '#FEF2F2',
+                            color: b.status === 'confirmed' ? '#0B1B3A' : b.status === 'completed' ? '#047857' : '#DC2626',
                           }}
                         >
                           {b.status === 'confirmed' ? 'Konfirmasi' : b.status === 'completed' ? 'Selesai' : 'Batal'}
@@ -440,34 +441,34 @@ export default function CustomerProfilePage() {
                   const cp = item.pkg
                   const purchaseDate = cp.purchased_at.slice(0, 10)
                   const badge = cp.status === 'cancelled'
-                    ? { bg: '#fee2e2', text: '#dc2626', label: 'Dibatalkan' }
+                    ? { bg: '#FEF2F2', text: '#DC2626', label: 'Dibatalkan' }
                     : cp.status === 'expired'
-                      ? { bg: '#fef3c7', text: '#d97706', label: 'Kadaluarsa' }
-                      : { bg: '#f3e8ff', text: '#7c3aed', label: 'Paket' }
+                      ? { bg: '#F4F4F5', text: '#71717A', label: 'Kadaluarsa' }
+                      : { bg: '#EDE9FE', text: '#6D28D9', label: 'Paket' }
                   return (
                     <div
                       key={`p-${cp.id}`}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-purple-100 text-left"
+                      className="w-full flex items-center gap-3 p-3 rounded-2xl border border-violet-200/60 bg-violet-50/40 text-left"
                     >
                       <div className="flex flex-col items-center w-10 flex-shrink-0">
-                        <span className="text-[11px] font-bold text-purple-500">
+                        <span className="text-[10.5px] font-bold text-violet-500 tracking-wide">
                           {format(parseISO(purchaseDate), 'MMM', { locale: id }).toUpperCase()}
                         </span>
-                        <span className="text-lg font-bold text-gray-900 leading-none">
+                        <span className="text-lg font-bold text-zinc-900 leading-none">
                           {format(parseISO(purchaseDate), 'd')}
                         </span>
-                        <span className="text-[10px] text-gray-400">
+                        <span className="text-[10px] text-zinc-400">
                           {format(parseISO(purchaseDate), 'yyyy')}
                         </span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 truncate">Beli Paket: {cp.package_name}</p>
-                        <p className={`text-xs mt-0.5 ${cp.status === 'cancelled' ? 'line-through text-gray-400' : 'text-gray-500'}`}>
+                        <p className="text-sm font-semibold text-zinc-900 truncate">Beli Paket: {cp.package_name}</p>
+                        <p className={`text-xs mt-0.5 ${cp.status === 'cancelled' ? 'line-through text-zinc-400' : 'text-zinc-500'}`}>
                           {formatPrice(cp.paid_price)}
                         </p>
                       </div>
                       <span
-                        className="text-[10px] font-medium px-2 py-1 rounded-full flex-shrink-0"
+                        className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
                         style={{ background: badge.bg, color: badge.text }}
                       >
                         {badge.label}
@@ -484,49 +485,50 @@ export default function CustomerProfilePage() {
 
       {/* Edit drawer */}
       {isEditing && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white rounded-t-3xl px-4 pt-5 pb-8 space-y-4">
+        <div className="sheet">
+          <div className="sheet-backdrop" onClick={() => setIsEditing(false)} />
+          <div className="sheet-panel px-5 pt-5 pb-8 space-y-4">
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-bold text-gray-900">Edit Profil</h2>
-              <button onClick={() => setIsEditing(false)} className="p-2 text-gray-400 active:bg-gray-100 rounded-lg">
+              <h2 className="text-[17px] font-bold text-zinc-900">Edit Profil</h2>
+              <button onClick={() => setIsEditing(false)} aria-label="Tutup" className="w-9 h-9 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-500 active:bg-zinc-200">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Nama</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Nama</label>
               <input
                 type="text"
                 value={editName}
                 onChange={e => setEditName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+                className="field"
                 placeholder="Nama pelanggan"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">No. HP</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">No. HP</label>
               <input
                 type="tel"
                 value={editPhone}
                 onChange={e => setEditPhone(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5A3D]"
+                className="field"
                 placeholder="08xxxxxxxxxx"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Jenis Kelamin</label>
+              <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Jenis Kelamin</label>
               <div className="grid grid-cols-2 gap-2">
                 {(['female', 'male'] as const).map(g => (
                   <button
                     key={g}
                     type="button"
                     onClick={() => setEditGender(editGender === g ? '' : g)}
-                    className="flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-semibold transition-all active:opacity-80"
+                    className="flex items-center justify-center gap-2 h-12 rounded-2xl border text-[14px] font-semibold transition-all active:opacity-80"
                     style={{
-                      borderColor: editGender === g ? '#2D5A3D' : '#e5e7eb',
-                      background: editGender === g ? '#E8F0EA' : '#fff',
-                      color: editGender === g ? '#2D5A3D' : '#6b7280',
+                      borderColor: editGender === g ? '#A9C6FA' : '#E4E4E7',
+                      background: editGender === g ? '#D6E6FF' : '#fff',
+                      color: editGender === g ? '#0B1B3A' : '#71717A',
                     }}
                   >
                     <span>{g === 'female' ? '♀' : '♂'}</span>
@@ -539,7 +541,7 @@ export default function CustomerProfilePage() {
             <button
               onClick={handleSaveEdit}
               disabled={saving}
-              className="w-full py-3.5 rounded-xl bg-[#2D5A3D] text-white font-semibold text-base disabled:opacity-60 active:opacity-80"
+              className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-60 active:opacity-80"
             >
               {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>

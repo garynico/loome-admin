@@ -10,8 +10,10 @@ export async function middleware(request: NextRequest) {
     pathname === '/login' ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/brand/') ||
     pathname === '/favicon.ico' ||
-    pathname === '/logo.jpeg'
+    pathname === '/icon.png' ||
+    pathname === '/apple-icon.png'
 
   if (isPublic) {
     if (pathname === '/login' && token && (await verifyToken(token))) {
@@ -28,5 +30,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|logo.jpeg|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|brand/|icon.png|apple-icon.png|favicon.ico).*)'],
 }

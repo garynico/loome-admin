@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/BottomNav'
+import { BackIcon } from '@/components/icons'
 import {
   format, addDays, subDays, startOfMonth, endOfMonth,
   startOfWeek, endOfWeek, eachDayOfInterval, isSameDay,
@@ -115,6 +116,8 @@ function CalendarContent() {
   const [monthBookingDates, setMonthBookingDates] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(false)
   const [dragState, setDragState] = useState<DragState>(null)
+  // Wide tablets (lg) show the month panel next to the day timeline
+  const [isWide, setIsWide] = useState(false)
 
   const stripRef = useRef<HTMLDivElement>(null)
   const timelineRef = useRef<HTMLDivElement>(null)
@@ -164,11 +167,22 @@ function CalendarContent() {
   }, [searchParams])
 
   useEffect(() => { fetchDayBookings(selectedDate) }, [selectedDate, fetchDayBookings])
-  useEffect(() => { if (view === 'month') fetchMonthDates(currentMonth) }, [view, currentMonth, fetchMonthDates])
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const update = () => setIsWide(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  useEffect(() => { if (view === 'month' || isWide) fetchMonthDates(currentMonth) }, [view, isWide, currentMonth, fetchMonthDates])
+  // Keep the month panel on the month of the selected day
+  useEffect(() => {
+    setCurrentMonth(m => (isSameMonth(m, selectedDate) ? m : selectedDate))
+  }, [selectedDate])
 
   // Auto-scroll to current time when viewing today, scroll to top for other dates
   useEffect(() => {
-    if (loading || view !== 'day' || !scrollContainerRef.current) return
+    if (loading || (view !== 'day' && !isWide) || !scrollContainerRef.current) return
     if (isToday(selectedDate)) {
       const now = new Date()
       const y = timeToY(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
@@ -176,7 +190,7 @@ function CalendarContent() {
     } else {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' })
     }
-  }, [loading, selectedDate, view])
+  }, [loading, selectedDate, view, isWide])
 
   useEffect(() => {
     if (stripRef.current) {
@@ -327,119 +341,174 @@ function CalendarContent() {
   const dragHeight = dragState ? Math.max(dragState.endY - dragState.startY, 0) : 0
   const bookingLayout = useMemo(() => computeLayout(bookings), [bookings])
 
-  return (
-    <div className="flex flex-col h-screen bg-white">
-      {/* Header */}
-      <header className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-gray-100">
-        <span className="font-semibold text-gray-900 text-base">Kalender</span>
-        <button
-          onClick={() => setView(v => v === 'day' ? 'month' : 'day')}
-          className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 text-gray-600 active:bg-gray-50"
-        >
-          {view === 'day' ? 'Bulan' : 'Hari'}
+  const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+  const activeCount = bookings.filter(b => b.status !== 'cancelled').length
+
+  const monthNav = (
+    <div className="flex items-center justify-between">
+      <p className="text-[15px] font-bold text-zinc-900 capitalize">
+        {format(currentMonth, 'MMMM yyyy', { locale: id })}
+      </p>
+      <div className="flex items-center gap-1">
+        <button onClick={() => setCurrentMonth(m => subMonths(m, 1))} aria-label="Bulan sebelumnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100 md:hover:bg-zinc-100">
+          <BackIcon className="w-4 h-4" strokeWidth={2.2} />
         </button>
+        <button onClick={() => setCurrentMonth(m => addMonths(m, 1))} aria-label="Bulan berikutnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100 md:hover:bg-zinc-100">
+          <BackIcon className="w-4 h-4 rotate-180" strokeWidth={2.2} />
+        </button>
+      </div>
+    </div>
+  )
+
+  const monthGrid = (
+    <div className="grid grid-cols-7 mt-2">
+      {WEEKDAYS.map(d => (
+        <div key={d} className="text-center text-[11px] font-semibold text-zinc-400 py-2">{d}</div>
+      ))}
+      {gridDays.map(day => {
+        const dateStr = format(day, 'yyyy-MM-dd')
+        const hasBooking = monthBookingDates.has(dateStr)
+        const isTodayDay = isToday(day)
+        const isSelected = isSameDay(day, selectedDate)
+        const outOfMonth = !isSameMonth(day, currentMonth)
+        return (
+          <button
+            key={dateStr}
+            onClick={() => { setSelectedDate(day); setView('day') }}
+            className="group flex flex-col items-center py-1"
+          >
+            <span
+              className={`w-9 h-9 flex items-center justify-center rounded-full text-[14px] tnum transition-colors ${
+                isSelected
+                  ? 'bg-accent text-accent-ink font-bold'
+                  : isTodayDay
+                  ? 'text-accent-ink font-extrabold ring-1 ring-inset ring-accent-line'
+                  : outOfMonth
+                  ? 'text-zinc-300 font-medium'
+                  : 'text-zinc-900 font-medium group-active:bg-zinc-100 md:group-hover:bg-zinc-100'
+              }`}
+            >
+              {format(day, 'd')}
+            </span>
+            <span className={`w-1 h-1 rounded-full mt-0.5 ${hasBooking && !outOfMonth ? 'bg-accent-ink' : 'bg-transparent'}`} />
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col h-[100dvh] bg-white">
+      {/* Header */}
+      <header className="flex-shrink-0 px-5 md:px-8 pt-5 md:pt-8 pb-2 flex items-center justify-between">
+        <h1 className="page-title">Kalender</h1>
+        <div className="lg:hidden flex bg-zinc-100 rounded-full p-1 text-[12.5px] font-semibold">
+          <button
+            onClick={() => setView('day')}
+            className={`px-3.5 py-1.5 rounded-full transition-colors ${view === 'day' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500'}`}
+          >
+            Hari
+          </button>
+          <button
+            onClick={() => setView('month')}
+            className={`px-3.5 py-1.5 rounded-full transition-colors ${view === 'month' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500'}`}
+          >
+            Bulan
+          </button>
+        </div>
       </header>
 
-      {view === 'day' ? (
-        <>
+      <div className="flex-1 flex min-h-0">
+        {/* Wide tablets: month panel always visible next to the day timeline */}
+        <aside className="hidden lg:block w-[300px] xl:w-[340px] flex-shrink-0 border-r border-zinc-100 px-6 pt-3 overflow-y-auto">
+          {monthNav}
+          {monthGrid}
+          <div className="mt-6 pt-5 border-t border-zinc-100 space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-400">Keterangan</p>
+            <div className="flex items-center gap-2.5 text-[13px] text-zinc-600"><span className="w-3 h-3 rounded bg-accent border-l-[3px] border-[#6F8FCB]" />Terjadwal</div>
+            <div className="flex items-center gap-2.5 text-[13px] text-zinc-600"><span className="w-3 h-3 rounded bg-emerald-50 border-l-[3px] border-emerald-400" />Selesai</div>
+            <div className="flex items-center gap-2.5 text-[13px] text-zinc-600"><span className="w-3 h-3 rounded bg-zinc-100 border-l-[3px] border-zinc-300" />Batal</div>
+            <p className="text-[12px] text-zinc-400 pt-2 leading-relaxed">Klik atau seret di jadwal untuk membuat janji baru.</p>
+          </div>
+        </aside>
+
+        {/* Day view */}
+        <div className={`${view === 'day' ? 'flex' : 'hidden lg:flex'} flex-1 min-w-0 flex-col`}>
           {/* Month label + week nav */}
-          <div className="flex items-center justify-between px-4 pt-3 pb-1">
-            <span className="text-sm font-semibold text-gray-900">
+          <div className="flex-shrink-0 px-5 md:px-8 pt-2 flex items-center justify-between">
+            <p className="text-[15px] font-bold text-zinc-900 capitalize">
               {format(selectedDate, 'MMMM yyyy', { locale: id })}
-            </span>
-            <div className="flex gap-1">
-              <button onClick={() => setSelectedDate(d => subDays(d, 7))} className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-500 active:bg-gray-100">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
+            </p>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setSelectedDate(d => subDays(d, 7))} aria-label="Minggu sebelumnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100 md:hover:bg-zinc-100">
+                <BackIcon className="w-4 h-4" strokeWidth={2.2} />
               </button>
-              <button onClick={() => setSelectedDate(new Date())} className="px-2 h-7 text-xs font-medium text-[#2D5A3D] active:bg-[#E8F0EA] rounded-lg">
+              <button onClick={() => setSelectedDate(new Date())} className="h-8 px-3 rounded-full bg-zinc-100 text-zinc-900 text-[12px] font-semibold active:bg-zinc-200 md:hover:bg-zinc-200">
                 Hari ini
               </button>
-              <button onClick={() => setSelectedDate(d => addDays(d, 7))} className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-500 active:bg-gray-100">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
+              <button onClick={() => setSelectedDate(d => addDays(d, 7))} aria-label="Minggu berikutnya" className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 active:bg-zinc-100 md:hover:bg-zinc-100">
+                <BackIcon className="w-4 h-4 rotate-180" strokeWidth={2.2} />
               </button>
             </div>
-          </div>
-
-          {/* Day labels */}
-          <div className="grid grid-cols-7 px-2 pb-1">
-            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => (
-              <div key={d} className="text-center text-[10px] font-medium text-gray-400 py-0.5">{d}</div>
-            ))}
           </div>
 
           {/* Date strip */}
           <div
             ref={stripRef}
-            className="flex overflow-x-auto no-scrollbar px-2 pb-2 gap-0.5 date-strip"
+            className="flex-shrink-0 flex overflow-x-auto no-scrollbar px-3 md:px-6 pt-3 pb-3 gap-0.5 date-strip"
             onTouchStart={handleStripTouchStart}
             onTouchEnd={handleStripTouchEnd}
           >
             {stripDays.map(day => {
               const isSelected = isSameDay(day, selectedDate)
               const isTodayDay = isToday(day)
-              const isTomorrowDay = isTomorrow(day)
               const isPast = day < new Date() && !isTodayDay
               return (
                 <button
                   key={day.toISOString()}
                   onClick={() => setSelectedDate(day)}
-                  className="date-item flex-shrink-0 w-[52px] flex flex-col items-center py-1.5 rounded-xl transition-all"
-                  style={{
-                    background: isSelected && !isTodayDay && !isTomorrowDay
-                      ? '#111827'
-                      : (isTodayDay || isTomorrowDay) && isSelected
-                      ? '#2D5A3D'
-                      : 'transparent',
-                  }}
+                  className={`date-item flex-shrink-0 w-[52px] flex flex-col items-center py-2 rounded-2xl transition-colors ${
+                    isSelected ? 'bg-accent' : 'active:bg-zinc-100 md:hover:bg-zinc-50'
+                  }`}
                 >
-                  <span className="text-[10px] font-medium" style={{
-                    color: isSelected ? '#fff' : isPast ? '#d1d5db' : isTodayDay ? '#2D5A3D' : isTomorrowDay ? '#2D5A3D' : '#6b7280',
-                  }}>
+                  <span className={`text-[11px] font-semibold ${isSelected ? 'text-accent-ink/60' : isPast ? 'text-zinc-300' : 'text-zinc-400'}`}>
                     {format(day, 'EEE', { locale: id }).slice(0, 3)}
                   </span>
-                  <span className="text-base font-bold mt-0.5 w-9 h-9 flex items-center justify-center rounded-full" style={{
-                    background: isSelected ? 'transparent' : isTodayDay ? '#2D5A3D' : isTomorrowDay ? '#E8F0EA' : 'transparent',
-                    color: isSelected ? '#fff' : isTodayDay ? '#fff' : isTomorrowDay ? '#2D5A3D' : isPast ? '#d1d5db' : '#111827',
-                  }}>
+                  <span className={`text-[17px] font-bold mt-1 tnum ${isSelected || isTodayDay ? 'text-accent-ink' : isPast ? 'text-zinc-300' : 'text-zinc-900'}`}>
                     {format(day, 'd')}
                   </span>
+                  <span className={`w-1 h-1 rounded-full mt-1 ${isTodayDay ? 'bg-accent-ink' : 'bg-transparent'}`} />
                 </button>
               )
             })}
           </div>
 
           {/* Selected day label */}
-          <div className="px-4 py-2 border-t border-gray-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-sm font-semibold text-gray-900">
-                  {format(selectedDate, 'EEEE, d MMMM', { locale: id })}
-                </span>
-                {isToday(selectedDate) && (
-                  <span className="ml-2 text-xs font-medium text-[#2D5A3D] bg-[#E8F0EA] px-2 py-0.5 rounded-full">Hari ini</span>
-                )}
-                {isTomorrow(selectedDate) && (
-                  <span className="ml-2 text-xs font-medium text-[#2D5A3D] bg-[#E8F0EA] px-2 py-0.5 rounded-full">Besok</span>
-                )}
-              </div>
-              <span className="text-xs text-gray-400">{bookings.filter(b => b.status !== 'cancelled').length} janji</span>
+          <div className="flex-shrink-0 mx-5 md:mx-8 py-3 border-t border-zinc-100 flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[14px] font-bold text-zinc-900 capitalize truncate">
+                {format(selectedDate, 'EEEE, d MMMM', { locale: id })}
+              </span>
+              {isToday(selectedDate) && (
+                <span className="flex-shrink-0 text-[11px] font-semibold text-accent-ink bg-accent px-2 py-0.5 rounded-full">Hari ini</span>
+              )}
+              {isTomorrow(selectedDate) && (
+                <span className="flex-shrink-0 text-[11px] font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded-full">Besok</span>
+              )}
             </div>
+            <span className="flex-shrink-0 text-[12px] text-zinc-400 tnum">{activeCount} janji</span>
           </div>
 
           {/* Google Calendar-style Timeline */}
-          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto pb-20 md:pb-4 md:pr-4">
             {loading ? (
               <div className="flex justify-center py-16">
-                <div className="w-5 h-5 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
+                <div className="w-5 h-5 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
               </div>
             ) : (
               <div
                 ref={timelineRef}
-                className="relative select-none cursor-crosshair"
+                className="relative select-none cursor-crosshair mt-2"
                 style={{ height: TIMELINE_HEIGHT + 60 }}
                 onMouseDown={handleMouseDown}
                 onTouchStart={handleTimelineTouchStart}
@@ -448,27 +517,23 @@ function CalendarContent() {
                 {/* Hour rows */}
                 {HOURS.map(h => (
                   <div key={h} className="absolute left-0 right-0 pointer-events-none" style={{ top: (h - HOUR_START) * HOUR_HEIGHT, height: HOUR_HEIGHT }}>
-                    {/* Hour label */}
                     <div className="absolute left-0 w-14 flex justify-center" style={{ top: -7 }}>
-                      <span className="text-[11px] font-medium text-gray-400">{String(h).padStart(2, '0')}:00</span>
+                      <span className="text-[11px] font-medium text-zinc-400 tnum">{String(h).padStart(2, '0')}:00</span>
                     </div>
-                    {/* Hour line */}
-                    <div className="absolute left-14 right-0 border-t border-gray-150" style={{ borderColor: '#e5e7eb' }} />
-                    {/* 15-min sub-lines */}
+                    <div className="absolute left-14 right-0" style={{ borderTop: '1px solid #EBEBEE' }} />
                     {[1, 2, 3].map(q => (
                       <div
                         key={q}
                         className="absolute left-14 right-0"
                         style={{
                           top: (HOUR_HEIGHT / 4) * q,
-                          borderTop: q === 2 ? '1px dashed #e5e7eb' : '1px solid #f9fafb',
+                          borderTop: q === 2 ? '1px dashed #EBEBEE' : '1px solid #FAFAFA',
                         }}
                       />
                     ))}
                   </div>
                 ))}
-                {/* Final line */}
-                <div className="absolute left-14 right-0 pointer-events-none" style={{ top: TIMELINE_HEIGHT, borderTop: '1px solid #e5e7eb' }} />
+                <div className="absolute left-14 right-0 pointer-events-none" style={{ top: TIMELINE_HEIGHT, borderTop: '1px solid #EBEBEE' }} />
 
                 {/* Current time indicator — only for today */}
                 {isToday(selectedDate) && (() => {
@@ -476,8 +541,8 @@ function CalendarContent() {
                   const y = timeToY(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
                   return (
                     <div className="absolute left-0 right-0 z-20 pointer-events-none flex items-center" style={{ top: y }}>
-                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" style={{ marginLeft: 55 }} />
-                      <div className="flex-1 h-px bg-red-500 mr-2" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0 ring-2 ring-white" style={{ marginLeft: 55 }} />
+                      <div className="flex-1 h-[1.5px] bg-red-500 mr-2" />
                     </div>
                   )
                 })()}
@@ -492,19 +557,20 @@ function CalendarContent() {
                   const avail = '(100% - 68px)'
                   const leftStyle: string | number = total <= 1 ? 60 : `calc(60px + ${col / total} * ${avail}${col > 0 ? ' + 1px' : ''})`
                   const rightStyle: string | number = total <= 1 ? 8 : `calc(8px + ${(total - col - 1) / total} * ${avail}${col < total - 1 ? ' + 1px' : ''})`
+                  const svcNames = booking.services?.length ? booking.services.map(s => s.name).join(', ') : booking.service?.name
                   return (
                     <div
                       key={booking.id}
                       data-booking="true"
-                      className="absolute z-10 cursor-pointer active:opacity-75"
+                      className="absolute z-10 cursor-pointer active:opacity-75 md:hover:brightness-[0.98]"
                       style={{
                         top: top + 1,
                         height: height - 2,
                         left: leftStyle,
                         right: rightStyle,
-                        background: isCancelled ? '#f3f4f6' : isCompleted ? '#f0fdf4' : '#E8F0EA',
-                        borderLeft: `3px solid ${isCancelled ? '#d1d5db' : isCompleted ? '#86efac' : '#2D5A3D'}`,
-                        borderRadius: 8,
+                        background: isCancelled ? '#F4F4F5' : isCompleted ? '#ECFDF5' : '#D6E6FF',
+                        borderLeft: `3px solid ${isCancelled ? '#D4D4D8' : isCompleted ? '#34D399' : '#6F8FCB'}`,
+                        borderRadius: 10,
                         overflow: 'hidden',
                       }}
                       onClick={() => router.push(`/bookings/${booking.id}`)}
@@ -512,24 +578,24 @@ function CalendarContent() {
                       <div className="px-2 py-1">
                         <div className="flex items-start justify-between gap-1">
                           <div className="min-w-0 flex-1">
-                            <p className={`text-xs font-semibold leading-tight truncate ${isCancelled ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
+                            <p className={`text-[12px] font-bold leading-tight truncate ${isCancelled ? 'text-zinc-400 line-through' : isCompleted ? 'text-emerald-900' : 'text-accent-ink'}`}>
                               {booking.customer?.name}
                             </p>
                             {height > 32 && (
-                              <p className={`text-[11px] truncate ${isCancelled ? 'text-gray-400' : 'text-[#2D5A3D]'}`}>
-                                {booking.service?.name}
+                              <p className={`text-[11px] truncate ${isCancelled ? 'text-zinc-400' : isCompleted ? 'text-emerald-700' : 'text-accent-ink/70'}`}>
+                                {svcNames}
                               </p>
                             )}
                           </div>
                           {isCompleted && height > 28 && (
-                            <span className="text-[9px] font-medium text-green-600 bg-green-100 px-1 py-0.5 rounded-full flex-shrink-0">Selesai</span>
+                            <span className="text-[9.5px] font-semibold text-emerald-700 bg-white/70 px-1.5 py-0.5 rounded-full flex-shrink-0">Selesai</span>
                           )}
                           {isCancelled && height > 28 && (
-                            <span className="text-[9px] font-medium text-gray-400 bg-gray-100 px-1 py-0.5 rounded-full flex-shrink-0">Batal</span>
+                            <span className="text-[9.5px] font-semibold text-zinc-400 bg-white/70 px-1.5 py-0.5 rounded-full flex-shrink-0">Batal</span>
                           )}
                         </div>
                         {height >= 48 && (
-                          <p className="text-[10px] text-gray-500 mt-0.5">
+                          <p className={`text-[10.5px] mt-0.5 tnum ${isCancelled ? 'text-zinc-400' : isCompleted ? 'text-emerald-700/80' : 'text-accent-ink/55'}`}>
                             {booking.time!.slice(0, 5)} · {booking.duration_minutes ?? 60} mnt
                           </p>
                         )}
@@ -553,14 +619,14 @@ function CalendarContent() {
                         height: dragHeight,
                         left: 60,
                         right: 8,
-                        background: 'rgba(45,90,61,0.12)',
-                        border: '2px solid #2D5A3D',
-                        borderRadius: 8,
+                        background: 'rgba(214,230,255,0.6)',
+                        border: '2px solid #A9C6FA',
+                        borderRadius: 10,
                       }}
                     >
                       <div className="px-2 py-1">
-                        <p className="text-xs font-semibold text-[#2D5A3D]">{dragState.startTime} → {endTime}</p>
-                        {dragHeight > 36 && <p className="text-[10px] text-[#2D5A3D] opacity-80">{durLabel}</p>}
+                        <p className="text-[12px] font-bold text-accent-ink tnum">{dragState.startTime} → {endTime}</p>
+                        {dragHeight > 36 && <p className="text-[10.5px] text-accent-ink/70">{durLabel}</p>}
                       </div>
                     </div>
                   )
@@ -568,89 +634,53 @@ function CalendarContent() {
               </div>
             )}
           </div>
-        </>
-      ) : (
-        /* Month view */
-        <div className="flex-1 overflow-y-auto">
-          <div className="flex items-center justify-between px-4 py-3">
-            <button onClick={() => setCurrentMonth(m => subMonths(m, 1))} className="p-2 text-gray-500 active:bg-gray-100 rounded-lg">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <span className="font-semibold text-gray-900 text-base">
-              {format(currentMonth, 'MMMM yyyy', { locale: id })}
-            </span>
-            <button onClick={() => setCurrentMonth(m => addMonths(m, 1))} className="p-2 text-gray-500 active:bg-gray-100 rounded-lg">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-          </div>
+        </div>
 
-          <div className="grid grid-cols-7 px-2">
-            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => (
-              <div key={d} className="text-center text-[11px] font-semibold text-gray-400 py-2">{d}</div>
-            ))}
-            {gridDays.map(day => {
-              const dateStr = format(day, 'yyyy-MM-dd')
-              const hasBooking = monthBookingDates.has(dateStr)
-              const isTodayDay = isToday(day)
-              const isSelected = isSameDay(day, selectedDate)
-              const outOfMonth = !isSameMonth(day, currentMonth)
-              return (
-                <button
-                  key={dateStr}
-                  onClick={() => { setSelectedDate(day); setView('day') }}
-                  className="flex flex-col items-center py-1.5 rounded-xl active:bg-gray-50"
-                >
-                  <span
-                    className="w-8 h-8 flex items-center justify-center rounded-full text-sm font-medium"
-                    style={{
-                      background: isSelected && isTodayDay ? '#2D5A3D' : isSelected ? '#111827' : isTodayDay ? '#2D5A3D' : 'transparent',
-                      color: isSelected || isTodayDay ? '#fff' : outOfMonth ? '#d1d5db' : '#111827',
-                    }}
-                  >
-                    {format(day, 'd')}
-                  </span>
-                  <span className="w-1 h-1 rounded-full mt-0.5" style={{ background: hasBooking && !outOfMonth ? '#2D5A3D' : 'transparent' }} />
-                </button>
-              )
-            })}
-          </div>
+        {/* Month view (phones and small tablets) */}
+        <div className={`${view === 'month' ? 'block' : 'hidden'} lg:hidden flex-1 overflow-y-auto`}>
+          <div className="px-5 md:px-8 pt-2 md:max-w-xl">
+            {monthNav}
+            {monthGrid}
 
-          <div className="mt-4 px-4">
-            <h3 className="text-sm font-semibold text-gray-700 mb-3">
-              {format(selectedDate, 'd MMMM yyyy', { locale: id })}
-            </h3>
-            {loading ? (
-              <div className="flex justify-center py-8">
-                <div className="w-5 h-5 rounded-full border-2 border-[#2D5A3D] border-t-transparent animate-spin" />
-              </div>
-            ) : bookings.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">Tidak ada janji hari ini</p>
-            ) : (
-              <div className="space-y-2 pb-24">
-                {bookings.filter(b => b.status !== 'cancelled').map(booking => (
-                  <button
-                    key={booking.id}
-                    onClick={() => router.push(`/bookings/${booking.id}`)}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl border border-gray-100 active:bg-gray-50 text-left"
-                  >
-                    <div className="w-12 text-center">
-                      <span className="text-xs font-semibold text-[#2D5A3D]">{booking.time?.slice(0, 5) ?? '—'}</span>
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-semibold text-gray-900">{booking.customer?.name}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{booking.service?.name}{booking.duration_minutes ? ` · ${booking.duration_minutes} mnt` : ''}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="mt-5 pt-4 border-t border-zinc-100">
+              <h3 className="text-[14px] font-bold text-zinc-900 mb-3 capitalize">
+                {format(selectedDate, 'EEEE, d MMMM yyyy', { locale: id })}
+              </h3>
+              {loading ? (
+                <div className="flex justify-center py-8">
+                  <div className="w-5 h-5 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
+                </div>
+              ) : activeCount === 0 ? (
+                <p className="text-sm text-zinc-400 text-center py-8">Tidak ada janji di tanggal ini</p>
+              ) : (
+                <div className="space-y-2.5 pb-28 md:pb-10">
+                  {bookings.filter(b => b.status !== 'cancelled').map(booking => (
+                    <button
+                      key={booking.id}
+                      onClick={() => router.push(`/bookings/${booking.id}`)}
+                      className="w-full flex items-center gap-3.5 p-3.5 rounded-[20px] border border-zinc-200/80 bg-white active:bg-zinc-50 text-left"
+                    >
+                      <div className="w-12 flex-shrink-0 text-center">
+                        <span className="text-[15px] font-bold text-zinc-900 tnum">{booking.time?.slice(0, 5) ?? '—'}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[15px] font-bold text-zinc-900 truncate">{booking.customer?.name}</p>
+                        <p className="text-[12.5px] text-zinc-500 truncate">
+                          {booking.services?.length ? booking.services.map(s => s.name).join(', ') : booking.service?.name}
+                          {booking.duration_minutes ? ` · ${booking.duration_minutes} mnt` : ''}
+                        </p>
+                      </div>
+                      {booking.status === 'completed' && (
+                        <span className="flex-shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Selesai</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       <BottomNav active="calendar" />
     </div>
