@@ -1,7 +1,7 @@
 ﻿export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabase, fetchAllRows } from '@/lib/supabase'
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q')
@@ -9,11 +9,13 @@ export async function GET(req: NextRequest) {
 
   if (followup === 'true') {
     const [custRes, bookingRes, svcRes] = await Promise.all([
-      supabase.from('customers').select('*').eq('is_deleted', false).order('name'),
-      supabase.from('bookings').select('customer_id, date, service_ids, service_id, custom_price').neq('status', 'cancelled').not('date', 'is', null).order('date', { ascending: false }),
+      fetchAllRows(() => supabase.from('customers').select('*').eq('is_deleted', false).order('name').order('id')),
+      fetchAllRows(() => supabase.from('bookings').select('customer_id, date, service_ids, service_id, custom_price').neq('status', 'cancelled').not('date', 'is', null).order('date', { ascending: false }).order('id')),
       supabase.from('services').select('id, name, price'),
     ])
     if (custRes.error) return NextResponse.json({ error: custRes.error.message }, { status: 500 })
+    // A partial booking list would wrongly flag customers as overdue for a follow-up
+    if (bookingRes.error) return NextResponse.json({ error: bookingRes.error.message }, { status: 500 })
 
     const serviceMap = new Map((svcRes.data ?? []).map(s => [s.id, { name: s.name, price: s.price }]))
 
@@ -49,13 +51,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(result)
   }
 
-  let query = supabase.from('customers').select('*').eq('is_deleted', false).order('name')
-
-  if (q) {
-    query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%`)
-  }
-
-  const { data, error } = await query
+  const { data, error } = await fetchAllRows(() => {
+    let query = supabase.from('customers').select('*').eq('is_deleted', false).order('name').order('id')
+    if (q) {
+      query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%`)
+    }
+    return query
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
 }

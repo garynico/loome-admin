@@ -1,43 +1,50 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabase, fetchAllRows } from '@/lib/supabase'
 import { bookingPackageIds } from '@/lib/packages'
 
 export async function GET(req: NextRequest) {
   const customerId = req.nextUrl.searchParams.get('customer_id')
   const status = req.nextUrl.searchParams.get('status')
 
-  let query = supabase
-    .from('customer_packages')
-    .select('*, service:services(*), customer:customers(*), package:packages(gender_target)')
-    .order('purchased_at', { ascending: true })
-
-  if (customerId) query = query.eq('customer_id', customerId)
-  if (status) query = query.eq('status', status)
-
-  const { data, error } = await query
+  const { data, error } = await fetchAllRows(() => {
+    let query = supabase
+      .from('customer_packages')
+      .select('*, service:services(*), customer:customers(*), package:packages(gender_target)')
+      .order('purchased_at', { ascending: true })
+      .order('id')
+    if (customerId) query = query.eq('customer_id', customerId)
+    if (status) query = query.eq('status', status)
+    return query
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Attach last confirmed booking date per customer_package
-  const ids = (data ?? []).map((cp: Record<string, unknown>) => cp.id as string)
-  let lastUsedMap: Record<string, string> = {}
-  if (ids.length > 0) {
-    const { data: bookings } = await supabase
-      .from('bookings')
-      .select('customer_package_id, customer_package_ids, date')
-      .overlaps('customer_package_ids', ids)
-      .neq('status', 'cancelled')
-      .not('date', 'is', null)
-      .order('date', { ascending: false })
-    for (const b of bookings ?? []) {
+  // Attach last confirmed booking date per customer_package. Filter by
+  // "used any package" (plus the customer, when given) rather than listing
+  // every package id: that list would grow the request URL without limit.
+  const lastUsedMap: Record<string, string> = {}
+  if (data.length > 0) {
+    const { data: bookings } = await fetchAllRows(() => {
+      let query = supabase
+        .from('bookings')
+        .select('customer_package_id, customer_package_ids, date')
+        .neq('customer_package_ids', '{}')
+        .neq('status', 'cancelled')
+        .not('date', 'is', null)
+        .order('date', { ascending: false })
+        .order('id')
+      if (customerId) query = query.eq('customer_id', customerId)
+      return query
+    })
+    for (const b of bookings) {
       for (const pkgId of bookingPackageIds(b)) {
         if (!lastUsedMap[pkgId]) lastUsedMap[pkgId] = b.date
       }
     }
   }
 
-  const enriched = (data ?? []).map((cp: Record<string, unknown>) => ({
+  const enriched = data.map((cp: Record<string, unknown>) => ({
     ...cp,
     last_booking_date: lastUsedMap[cp.id as string] ?? null,
   }))

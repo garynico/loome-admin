@@ -1,7 +1,7 @@
 ﻿export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabase, fetchAllRows } from '@/lib/supabase'
 import { parsePackageIds } from '@/lib/packages'
 
 async function attachServices(bookings: Record<string, unknown>[]) {
@@ -23,26 +23,28 @@ export async function GET(req: NextRequest) {
   const month = req.nextUrl.searchParams.get('month')
   const customerId = req.nextUrl.searchParams.get('customer_id')
 
-  let query = supabase
-    .from('bookings')
-    .select('*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)')
-    .order('date')
-    .order('time')
+  const { data, error } = await fetchAllRows(() => {
+    let query = supabase
+      .from('bookings')
+      .select('*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)')
+      .order('date')
+      .order('time')
+      .order('id')
 
-  if (date) {
-    query = query.eq('date', date)
-  } else if (month) {
-    const [year, mon] = month.split('-')
-    const start = `${year}-${mon}-01`
-    const end = new Date(Number(year), Number(mon), 0).toISOString().split('T')[0]
-    query = query.gte('date', start).lte('date', end)
-  }
+    if (date) {
+      query = query.eq('date', date)
+    } else if (month) {
+      const [year, mon] = month.split('-')
+      const start = `${year}-${mon}-01`
+      const end = new Date(Number(year), Number(mon), 0).toISOString().split('T')[0]
+      query = query.gte('date', start).lte('date', end)
+    }
 
-  if (customerId) {
-    query = query.eq('customer_id', customerId)
-  }
-
-  const { data, error } = await query
+    if (customerId) {
+      query = query.eq('customer_id', customerId)
+    }
+    return query
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(await attachServices(data as Record<string, unknown>[]))
 }

@@ -20,3 +20,24 @@ export const supabase = new Proxy({} as SupabaseClient, {
     return typeof value === 'function' ? value.bind(client) : value
   },
 })
+
+// Supabase's API returns at most 1,000 rows per request (the project's
+// "Max rows" setting) and silently drops the rest — no error. Any list that
+// can grow past that (all bookings, all customers) must page through it.
+//
+// `build` must return a FRESH query on every call (a query can only be run
+// once) and end with a unique sort such as .order('id'), so rows can't
+// shift between pages and get skipped or repeated.
+const PAGE_SIZE = 1000
+
+export async function fetchAllRows<T>(
+  build: () => { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: { message: string } | null }> }
+): Promise<{ data: T[]; error: { message: string } | null }> {
+  const rows: T[] = []
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await build().range(from, from + PAGE_SIZE - 1)
+    if (error) return { data: rows, error }
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null }
+  }
+}
