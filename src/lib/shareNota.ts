@@ -1,6 +1,15 @@
 import { toPng } from 'html-to-image'
 import { NOTA_BACKGROUND } from '@/components/Nota'
 
+// The WhatsApp message that goes with the receipt picture.
+export function notaCaption(name: string, kind: 'treatment' | 'paket') {
+  const line = kind === 'treatment'
+    ? 'Berikut kami kirimkan nota pembayaran untuk treatment hari ini ya, Kak.'
+    : 'Berikut kami kirimkan nota pembelian paket ya, Kak.'
+  const greeting = name.trim() ? `Hi, Kak ${name.trim()}!` : 'Hi, Kak!'
+  return `${greeting} 🤍\n\nThank you for visiting Loome!\n\n${line}\n\nThank you for trusting Loome. See you on your next visit! ✨`
+}
+
 // Turns the receipt on screen into a PNG and opens the phone's share sheet
 // (WhatsApp etc.); on a computer it downloads the picture instead.
 export async function shareNota(nodeId: string, fileName: string, title: string, text: string) {

@@ -13,6 +13,8 @@ export const NOTA_BACKGROUND = '#F4F4F5'
 export interface NotaItem {
   name: string
   detail?: string
+  // a red line under the name, e.g. "Paket · sisa 2 dari 3 sesi"
+  tag?: string
   price: number
 }
 
@@ -78,6 +80,7 @@ export default function Nota(p: NotaProps) {
               <div className="min-w-0">
                 <p className="font-semibold break-words">{it.name}</p>
                 {it.detail && <p className="text-[11.5px] text-zinc-500">{it.detail}</p>}
+                {it.tag && <p className="text-[11.5px] font-semibold" style={{ color: RED }}>{it.tag}</p>}
               </div>
               <span className="tabular-nums whitespace-nowrap">{rupiah(it.price)}</span>
             </div>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { format, parseISO, isToday, isTomorrow, addDays, subDays } from 'date-fns'
 import { id } from 'date-fns/locale'
 import Nota from '@/components/Nota'
-import { shareNota } from '@/lib/shareNota'
+import { shareNota, notaCaption } from '@/lib/shareNota'
 import type { BookingWithRelations, CustomerPackage } from '@/types'
 import BottomNav from '@/components/BottomNav'
 import { DashboardIcon, LogoutIcon, SearchIcon } from '@/components/icons'
@@ -72,7 +72,7 @@ export default function OrdersPage() {
       'nota-pkg-print',
       `nota-paket-${notaPkg.id.slice(-8).toUpperCase()}.png`,
       'Nota Pembelian Paket',
-      `Nota pembelian paket untuk ${notaPkg.customer?.name ?? ''}`,
+      notaCaption(notaPkg.customer?.name ?? '', 'paket'),
     )
     setSavingNotaPkg(false)
   }

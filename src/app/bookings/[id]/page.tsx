@@ -7,7 +7,7 @@ import { id } from 'date-fns/locale'
 import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
 import Nota from '@/components/Nota'
-import { shareNota } from '@/lib/shareNota'
+import { shareNota, notaCaption } from '@/lib/shareNota'
 import { bookingPackageIds } from '@/lib/packages'
 import { LOCATION_LINES } from '@/lib/branch'
 
@@ -41,6 +41,8 @@ export default function BookingDetailPage() {
 
   const [showNota, setShowNota] = useState(false)
   const [savingNota, setSavingNota] = useState(false)
+  // the packages this booking used, so the receipt can show them as Rp 0 with sessions left
+  const [notaPkgs, setNotaPkgs] = useState<CustomerPackage[]>([])
   const [showEditServices, setShowEditServices] = useState(false)
   const [allServices, setAllServices] = useState<Service[]>([])
   const [editServiceIds, setEditServiceIds] = useState<string[]>([])
@@ -175,13 +177,26 @@ export default function BookingDetailPage() {
     setSavingServices(false)
   }
 
+  async function openNota() {
+    if (!booking) return
+    const pkgIds = bookingPackageIds(booking)
+    if (pkgIds.length > 0) {
+      const res = await fetch(`/api/customer-packages?customer_id=${booking.customer_id}`)
+      const pkgs: CustomerPackage[] = res.ok ? await res.json() : []
+      setNotaPkgs(pkgs.filter(cp => pkgIds.includes(cp.id)))
+    } else {
+      setNotaPkgs([])
+    }
+    setShowNota(true)
+  }
+
   async function sendNotaImage() {
     setSavingNota(true)
     await shareNota(
       'nota-print',
       `nota-${bookingId.slice(-8).toUpperCase()}.png`,
       'Nota Pembayaran',
-      `Nota pembayaran untuk ${booking?.customer?.name ?? ''}`,
+      notaCaption(booking?.customer?.name ?? '', 'treatment'),
     )
     setSavingNota(false)
   }
@@ -408,7 +423,7 @@ export default function BookingDetailPage() {
 
           {booking.status === 'completed' && (
             <button
-              onClick={() => setShowNota(true)}
+              onClick={openNota}
               className="flex items-center justify-center gap-2 w-full h-12 rounded-2xl border border-zinc-200 text-zinc-700 font-semibold text-[14px] active:bg-zinc-50 md:hover:bg-zinc-50"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -550,11 +565,23 @@ export default function BookingDetailPage() {
             </div>
 
             {(() => {
+              // A service paid by one of the booking's packages shows Rp 0 and
+              // the sessions left, instead of a "Potongan paket" line.
+              const pkgByService = new Map(notaPkgs.filter(cp => cp.service_id).map(cp => [cp.service_id!, cp]))
+              const coveringIds = new Set<string>()
               const items = svcList.length
-                ? svcList.map(s => ({ name: s.name, price: s.price }))
+                ? svcList.map(s => {
+                    const cp = pkgByService.get(s.id)
+                    if (!cp) return { name: s.name, price: s.price }
+                    coveringIds.add(cp.id)
+                    const left = Math.max(cp.sessions_total - cp.sessions_used, 0)
+                    return { name: s.name, price: 0, tag: `Paket · sisa ${left} dari ${cp.sessions_total} sesi` }
+                  })
                 : [{ name: 'Layanan', price: totalPrice }]
               const subtotal = items.reduce((s, x) => s + x.price, 0)
               const diff = totalPrice - subtotal
+              // a package with no service set (e.g. the Festive ones) can't be matched to a line
+              const unmatchedPackage = usedPackageCount > coveringIds.size
               return (
                 <Nota
                   id="nota-print"
@@ -570,11 +597,10 @@ export default function BookingDetailPage() {
                   items={items}
                   subtotal={diff !== 0 ? subtotal : undefined}
                   adjustment={diff !== 0
-                    ? { label: diff < 0 ? (usedPackageCount > 0 ? 'Potongan paket' : 'Diskon') : 'Penyesuaian', amount: diff }
+                    ? { label: diff < 0 ? (unmatchedPackage ? 'Potongan paket' : 'Diskon') : 'Penyesuaian', amount: diff }
                     : undefined}
                   total={totalPrice}
                   deposit={booking.dp_amount > 0 ? booking.dp_amount : undefined}
-                  note={usedPackageCount > 0 ? `Menggunakan ${usedPackageCount > 1 ? `${usedPackageCount} paket` : 'paket'}` : undefined}
                 />
               )
             })()}
