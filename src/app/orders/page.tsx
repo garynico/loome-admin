@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { format, parseISO, isToday, isTomorrow, addDays, subDays } from 'date-fns'
 import { id } from 'date-fns/locale'
-import { toPng } from 'html-to-image'
+import Nota from '@/components/Nota'
+import { shareNota } from '@/lib/shareNota'
 import type { BookingWithRelations, CustomerPackage } from '@/types'
 import BottomNav from '@/components/BottomNav'
 import { DashboardIcon, LogoutIcon, SearchIcon } from '@/components/icons'
@@ -65,32 +66,15 @@ export default function OrdersPage() {
   const [savingNotaPkg, setSavingNotaPkg] = useState(false)
 
   async function sendNotaPkgImage() {
-    const node = document.getElementById('nota-pkg-print')
-    if (!node || !notaPkg) return
+    if (!notaPkg) return
     setSavingNotaPkg(true)
-    try {
-      const dataUrl = await toPng(node, { backgroundColor: '#ffffff', pixelRatio: 2 })
-      const fileName = `nota-paket-${notaPkg.id.slice(-8).toUpperCase()}.png`
-      const blob = await (await fetch(dataUrl)).blob()
-      const file = new File([blob], fileName, { type: 'image/png' })
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Nota Pembelian Paket',
-          text: `Nota pembelian paket untuk ${notaPkg.customer?.name ?? ''}`,
-        })
-      } else {
-        const link = document.createElement('a')
-        link.download = fileName
-        link.href = dataUrl
-        link.click()
-      }
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return
-      alert('Gagal mengirim nota: ' + (err instanceof Error ? err.message : String(err)))
-    } finally {
-      setSavingNotaPkg(false)
-    }
+    await shareNota(
+      'nota-pkg-print',
+      `nota-paket-${notaPkg.id.slice(-8).toUpperCase()}.png`,
+      'Nota Pembelian Paket',
+      `Nota pembelian paket untuk ${notaPkg.customer?.name ?? ''}`,
+    )
+    setSavingNotaPkg(false)
   }
 
   async function handleLogout() {
@@ -909,52 +893,24 @@ export default function OrdersPage() {
               </button>
             </div>
 
-            <div id="nota-pkg-print" className="font-mono text-sm text-zinc-900 bg-white p-6">
-              <div className="text-center mb-5">
-                <p className="font-bold text-lg tracking-wide">LOOME HAIR REMOVAL</p>
-                <p className="text-xs text-zinc-500 mt-1">Nota Pembelian Paket</p>
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="space-y-2.5 mb-5">
-                <div className="flex gap-3">
-                  <span className="text-zinc-500 w-24 flex-shrink-0">Nama</span>
-                  <span className="flex-1">: {notaPkg.customer?.name}</span>
-                </div>
-                {notaPkg.customer?.phone && (
-                  <div className="flex gap-3">
-                    <span className="text-zinc-500 w-24 flex-shrink-0">Telp</span>
-                    <span className="flex-1">: {notaPkg.customer.phone}</span>
-                  </div>
-                )}
-                <div className="flex gap-3">
-                  <span className="text-zinc-500 w-24 flex-shrink-0">Tanggal</span>
-                  <span className="flex-1">: {format(parseISO(notaPkg.purchased_at.slice(0, 10)), 'd MMM yyyy', { locale: id })}</span>
-                </div>
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <p className="text-xs text-zinc-500 mb-3">PAKET</p>
-              <div className="space-y-2.5 mb-5">
-                <div className="flex justify-between">
-                  <span className="flex-1 pr-3">{notaPkg.package_name}</span>
-                  <span className="flex-shrink-0">{formatPrice(notaPkg.paid_price)}</span>
-                </div>
-                {notaPkg.service?.name && (
-                  <div className="text-xs text-zinc-500">{notaPkg.service.name}</div>
-                )}
-                <div className="text-xs text-zinc-500">{notaPkg.sessions_total} sesi</div>
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="flex justify-between font-bold">
-                <span>Total</span>
-                <span>{formatPrice(notaPkg.paid_price)}</span>
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="text-center text-xs text-zinc-500 space-y-1.5">
-                <p>Terima kasih atas kepercayaan Anda!</p>
-                <p>Ref: #{notaPkg.id.slice(-8).toUpperCase()}</p>
-                <p>Dicetak: {format(new Date(), 'd MMM yyyy HH:mm', { locale: id })}</p>
-              </div>
-            </div>
+            <Nota
+              id="nota-pkg-print"
+              title="Nota Pembelian Paket"
+              info={[
+                { label: 'Pelanggan', value: notaPkg.customer?.name ?? '-' },
+                ...(notaPkg.customer?.phone ? [{ label: 'Telepon', value: notaPkg.customer.phone }] : []),
+                { label: 'Tanggal beli', value: format(parseISO(notaPkg.purchased_at.slice(0, 10)), 'EEE, d MMM yyyy', { locale: id }) },
+                { label: 'Jumlah sesi', value: `${notaPkg.sessions_total} sesi` },
+              ]}
+              itemsLabel="Paket"
+              items={[{
+                name: notaPkg.package_name,
+                detail: notaPkg.service?.name,
+                price: notaPkg.paid_price,
+              }]}
+              total={notaPkg.paid_price}
+              refCode={notaPkg.id.slice(-8).toUpperCase()}
+            />
 
             <button
               onClick={sendNotaPkgImage}

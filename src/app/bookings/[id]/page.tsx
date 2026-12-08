@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
 import { id } from 'date-fns/locale'
-import { toPng } from 'html-to-image'
 import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
+import Nota from '@/components/Nota'
+import { shareNota } from '@/lib/shareNota'
 import { bookingPackageIds } from '@/lib/packages'
 import { LOCATION_LINES } from '@/lib/branch'
 
@@ -175,33 +176,14 @@ export default function BookingDetailPage() {
   }
 
   async function sendNotaImage() {
-    const node = document.getElementById('nota-print')
-    if (!node) return
     setSavingNota(true)
-    try {
-      const dataUrl = await toPng(node, { backgroundColor: '#ffffff', pixelRatio: 2 })
-      const fileName = `nota-${bookingId.slice(-8).toUpperCase()}.png`
-      const blob = await (await fetch(dataUrl)).blob()
-      const file = new File([blob], fileName, { type: 'image/png' })
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Nota Pembayaran',
-          text: `Nota pembayaran untuk ${booking?.customer?.name ?? ''}`,
-        })
-      } else {
-        const link = document.createElement('a')
-        link.download = fileName
-        link.href = dataUrl
-        link.click()
-      }
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return
-      alert('Gagal mengirim nota: ' + (err instanceof Error ? err.message : String(err)))
-    } finally {
-      setSavingNota(false)
-    }
+    await shareNota(
+      'nota-print',
+      `nota-${bookingId.slice(-8).toUpperCase()}.png`,
+      'Nota Pembayaran',
+      `Nota pembayaran untuk ${booking?.customer?.name ?? ''}`,
+    )
+    setSavingNota(false)
   }
 
   if (loading) {
@@ -567,75 +549,35 @@ export default function BookingDetailPage() {
               </button>
             </div>
 
-            <div id="nota-print" className="font-mono text-sm text-zinc-900 bg-white p-6">
-              <div className="text-center mb-5">
-                <p className="font-bold text-lg tracking-wide">LOOME HAIR REMOVAL</p>
-                <p className="text-xs text-zinc-500 mt-1">Nota Pembayaran</p>
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="space-y-2.5 mb-5">
-                <div className="flex gap-3">
-                  <span className="text-zinc-500 w-24 flex-shrink-0">Nama</span>
-                  <span className="flex-1">: {booking.customer?.name}</span>
-                </div>
-                {booking.customer?.phone && (
-                  <div className="flex gap-3">
-                    <span className="text-zinc-500 w-24 flex-shrink-0">Telp</span>
-                    <span className="flex-1">: {booking.customer.phone}</span>
-                  </div>
-                )}
-                {dateFormatted && (
-                  <div className="flex gap-3">
-                    <span className="text-zinc-500 w-24 flex-shrink-0">Tanggal</span>
-                    <span className="flex-1">: {dateFormatted}</span>
-                  </div>
-                )}
-                {booking.time && (
-                  <div className="flex gap-3">
-                    <span className="text-zinc-500 w-24 flex-shrink-0">Waktu</span>
-                    <span className="flex-1">: {booking.time.slice(0, 5)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <p className="text-xs text-zinc-500 mb-3">LAYANAN</p>
-              <div className="space-y-2.5 mb-5">
-                {svcList.map(s => (
-                  <div key={s.id} className="flex justify-between">
-                    <span className="flex-1 pr-3">{s.name}</span>
-                    <span className="flex-shrink-0">{formatPrice(s.price)}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="space-y-2.5">
-                <div className="flex justify-between font-bold">
-                  <span>Total</span>
-                  <span>{formatPrice(totalPrice)}</span>
-                </div>
-                {booking.dp_amount > 0 && (
-                  <>
-                    <div className="flex justify-between text-green-700">
-                      <span>DP Diterima</span>
-                      <span>- {formatPrice(booking.dp_amount)}</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-orange-700">
-                      <span>Sisa Bayar</span>
-                      <span>{formatPrice(totalPrice - booking.dp_amount)}</span>
-                    </div>
-                  </>
-                )}
-                {usedPackageCount > 0 && (
-                  <p className="text-xs text-violet-600 mt-2">* Menggunakan {usedPackageCount > 1 ? `${usedPackageCount} Paket` : 'Paket'}</p>
-                )}
-              </div>
-              <div className="border-t border-dashed border-zinc-400 my-5" />
-              <div className="text-center text-xs text-zinc-500 space-y-1.5">
-                <p>Terima kasih atas kepercayaan Anda!</p>
-                <p>Ref: #{bookingId.slice(-8).toUpperCase()}</p>
-                <p>Dicetak: {format(new Date(), 'd MMM yyyy HH:mm', { locale: id })}</p>
-              </div>
-            </div>
+            {(() => {
+              const items = svcList.length
+                ? svcList.map(s => ({ name: s.name, price: s.price }))
+                : [{ name: 'Layanan', price: totalPrice }]
+              const subtotal = items.reduce((s, x) => s + x.price, 0)
+              const diff = totalPrice - subtotal
+              return (
+                <Nota
+                  id="nota-print"
+                  title="Nota Pembayaran"
+                  refCode={bookingId.slice(-8).toUpperCase()}
+                  info={[
+                    { label: 'Pelanggan', value: booking.customer?.name ?? '-' },
+                    ...(booking.customer?.phone ? [{ label: 'Telepon', value: booking.customer.phone }] : []),
+                    ...(booking.date ? [{ label: 'Tanggal', value: format(parseISO(booking.date), 'EEE, d MMM yyyy', { locale: id }) }] : []),
+                    ...(booking.time ? [{ label: 'Jam', value: booking.time.slice(0, 5) }] : []),
+                  ]}
+                  itemsLabel="Layanan"
+                  items={items}
+                  subtotal={diff !== 0 ? subtotal : undefined}
+                  adjustment={diff !== 0
+                    ? { label: diff < 0 ? (usedPackageCount > 0 ? 'Potongan paket' : 'Diskon') : 'Penyesuaian', amount: diff }
+                    : undefined}
+                  total={totalPrice}
+                  deposit={booking.dp_amount > 0 ? booking.dp_amount : undefined}
+                  note={usedPackageCount > 0 ? `Menggunakan ${usedPackageCount > 1 ? `${usedPackageCount} paket` : 'paket'}` : undefined}
+                />
+              )
+            })()}
 
             <button
               onClick={sendNotaImage}
