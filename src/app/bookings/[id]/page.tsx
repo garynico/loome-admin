@@ -8,6 +8,7 @@ import { toPng } from 'html-to-image'
 import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
 import { bookingPackageIds } from '@/lib/packages'
+import { MAPS_LINK } from '@/lib/branch'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -226,7 +227,7 @@ export default function BookingDetailPage() {
   const svcLine = svcList.map(s => `• ${s.name}`).join('\n') || 'Layanan'
   const totalPrice = booking.custom_price ?? svcList.reduce((s, x) => s + x.price, 0)
   const svcNames = svcList.map(s => s.name).join(', ') || 'Layanan'
-  const locationBlock = `Lokasi:\n📍Loome Hair Removal\nmaps.app.goo.gl/ZAgDR6Ewjppjf5JP7?g_st=ic`
+  const locationBlock = `Lokasi:\n📍Loome Hair Removal\n${MAPS_LINK}`
   const waMsg = encodeURIComponent(
     `Halo ${booking.customer?.name},\n\n` +
     `Berikut konfirmasi janji Anda di Loome Hair Removal:\n\n` +

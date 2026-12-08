@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { pinError } from '@/lib/pin'
 import * as XLSX from 'xlsx'
 
 function bookingTotal(b: Record<string, unknown>): number {
@@ -16,6 +17,9 @@ function formatIDR(n: number): string {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = pinError(req)
+  if (denied) return denied
+
   const month = req.nextUrl.searchParams.get('month') ?? new Date().toISOString().slice(0, 7)
 
   const [year, mon] = month.split('-')

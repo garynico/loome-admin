@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { format, parseISO, isToday, isTomorrow, addDays } from 'date-fns'
+import { format, parseISO, isToday, isTomorrow, addDays, subDays } from 'date-fns'
 import { id } from 'date-fns/locale'
 import { toPng } from 'html-to-image'
 import type { BookingWithRelations, CustomerPackage } from '@/types'
@@ -10,10 +10,19 @@ import BottomNav from '@/components/BottomNav'
 import { DashboardIcon, LogoutIcon, SearchIcon } from '@/components/icons'
 import Image from 'next/image'
 import BranchTag from '@/components/BranchTag'
+import { MAPS_LINK } from '@/lib/branch'
 
 const WA_PATH = 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z'
 
 type Tab = 'all' | 'upcoming' | 'unscheduled' | 'completed' | 'cancelled' | 'packages'
+
+type BookingCounts = { all: number; upcoming: number; unscheduled: number; completed: number; cancelled: number; history: number; older: number }
+
+// Pesanan downloads the bookings still to do plus the last RECENT_DAYS days.
+// Older history arrives OLDER_PAGE at a time via "Muat riwayat lebih lama";
+// tab counts and search are answered by the server.
+const RECENT_DAYS = 30
+const OLDER_PAGE = 100
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -44,6 +53,13 @@ export default function OrdersPage() {
   const [riwayatExpanded, setRiwayatExpanded] = useState(false)
   const [pkgHistoryExpanded, setPkgHistoryExpanded] = useState(false)
   const [search, setSearch] = useState('')
+  const [sinceStr] = useState(() => format(subDays(new Date(), RECENT_DAYS), 'yyyy-MM-dd'))
+  const [counts, setCounts] = useState<BookingCounts | null>(null)
+  const [olderLoaded, setOlderLoaded] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [searchResults, setSearchResults] = useState<BookingWithRelations[] | null>(null)
+  const [searchCapped, setSearchCapped] = useState(0)
+  const latestSearch = useRef('')
   const [showNotaPkg, setShowNotaPkg] = useState(false)
   const [notaPkg, setNotaPkg] = useState<CustomerPackage | null>(null)
   const [savingNotaPkg, setSavingNotaPkg] = useState(false)
@@ -130,20 +146,27 @@ export default function OrdersPage() {
     if (!confirm(`Hapus janji "${customerName}"? Data tidak bisa dikembalikan.`)) return
     const snapshot = allBookings.find(b => b.id === bookingId)
     setAllBookings(prev => prev.filter(b => b.id !== bookingId))
+    setSearchResults(prev => prev && prev.filter(b => b.id !== bookingId))
     const res = await fetch(`/api/bookings/${bookingId}`, { method: 'DELETE' })
     if (!res.ok) {
       if (snapshot) setAllBookings(prev => [...prev, snapshot])
       alert('Gagal menghapus janji. Coba lagi.')
+      return
     }
+    // One fewer row before the next "load more" page starts.
+    if (snapshot && isOlderRow(snapshot)) setOlderLoaded(n => Math.max(n - 1, 0))
+    loadCounts()
   }
 
   async function markCompleted(bookingId: string) {
     setAllBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'completed' } : b))
+    setSearchResults(prev => prev && prev.map(b => b.id === bookingId ? { ...b, status: 'completed' } : b))
     await fetch(`/api/bookings/${bookingId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'completed' }),
     })
+    loadCounts()
   }
 
   function buildReminderMsg(booking: BookingWithRelations) {
@@ -158,27 +181,80 @@ export default function OrdersPage() {
       (dateStr ? `📅 Tanggal: ${dateStr}\n` : '') +
       (booking.time ? `⏰ Waktu: ${booking.time.slice(0, 5)}\n` : '') +
       `\n` +
-      `Lokasi:\n📍Loome Hair Removal\nmaps.app.goo.gl/ZAgDR6Ewjppjf5JP7?g_st=ic\n\n` +
+      `Lokasi:\n📍Loome Hair Removal\n${MAPS_LINK}\n\n` +
       `Mohon dibantu konfirmasi dengan memilih salah satu jawaban: Hadir, Batal, Reschedule.\n` +
       `Terimakasih banyak kak! 💚`
     )
   }
 
+  async function loadCounts() {
+    const res = await fetch(`/api/bookings/counts?today=${todayStr}&since=${sinceStr}`).catch(() => null)
+    if (res?.ok) setCounts(await res.json())
+  }
+
+  // Is this booking in the "older" history that loads page by page? (Mirrors
+  // the server's split between its "recent" and "older" views.)
+  function isOlderRow(b: BookingWithRelations) {
+    return b.status !== 'confirmed' && (b.date ? b.date < sinceStr : b.status === 'cancelled')
+  }
+
+  async function loadOlder() {
+    if (loadingOlder) return
+    setLoadingOlder(true)
+    const res = await fetch(`/api/bookings?view=older&since=${sinceStr}&offset=${olderLoaded}&limit=${OLDER_PAGE}`).catch(() => null)
+    if (res?.ok) {
+      const rows: BookingWithRelations[] = await res.json()
+      setAllBookings(prev => {
+        const have = new Set(prev.map(b => b.id))
+        return [...prev, ...rows.filter(b => !have.has(b.id))]
+      })
+      const loaded = olderLoaded + rows.length
+      setOlderLoaded(loaded)
+      // A short page means there's nothing older left.
+      if (rows.length < OLDER_PAGE) setCounts(c => c && { ...c, older: loaded })
+    } else {
+      alert('Gagal memuat riwayat. Coba lagi.')
+    }
+    setLoadingOlder(false)
+  }
+
   useEffect(() => {
     async function load() {
       const [bookRes, pkgRes] = await Promise.all([
-        fetch('/api/bookings'),
+        fetch(`/api/bookings?view=recent&since=${sinceStr}`),
         fetch('/api/customer-packages'),
+        loadCounts(),
       ])
       if (bookRes.ok) setAllBookings(await bookRes.json())
       if (pkgRes.ok) setAllPurchases(await pkgRes.json())
       setLoading(false)
     }
     load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Searching asks the server, so older bookings that aren't loaded yet are
+  // found too. Results narrow instantly while typing (filtered below) and
+  // refresh once typing pauses.
+  useEffect(() => {
+    const q = search.trim()
+    latestSearch.current = q
+    if (!q) { setSearchResults(null); setSearchCapped(0); return }
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/bookings?q=${encodeURIComponent(q)}`).catch(() => null)
+      if (!res?.ok || latestSearch.current !== q) return
+      const rows: BookingWithRelations[] = await res.json()
+      if (latestSearch.current !== q) return
+      setSearchResults(rows)
+      setSearchCapped(Number(res.headers.get('X-Search-Capped') ?? 0))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const olderRemaining = counts ? Math.max(counts.older - olderLoaded, 0) : 0
+
   const searchedBookings = search.trim()
-    ? allBookings.filter(b => {
+    ? (searchResults ?? allBookings).filter(b => {
         const q = search.toLowerCase()
         const customerMatch = b.customer?.name.toLowerCase().includes(q)
         const svcList = b.services?.length ? b.services : b.service ? [b.service] : []
@@ -267,14 +343,29 @@ export default function OrdersPage() {
     { key: 'packages', label: 'Paket' },
   ]
 
+  // Counted by the server (most history isn't downloaded); the local counts
+  // only show for the moment before the server's numbers arrive.
   const tabCounts = {
-    all: allBookings.length,
-    upcoming: allBookings.filter(b => b.status === 'confirmed' && !!b.date && b.date >= todayStr).length,
-    unscheduled: allBookings.filter(b => !b.date && b.status !== 'cancelled').length,
-    completed: allBookings.filter(b => b.status === 'completed').length,
-    cancelled: allBookings.filter(b => b.status === 'cancelled').length,
+    all: counts?.all ?? allBookings.length,
+    upcoming: counts?.upcoming ?? allBookings.filter(b => b.status === 'confirmed' && !!b.date && b.date >= todayStr).length,
+    unscheduled: counts?.unscheduled ?? allBookings.filter(b => !b.date && b.status !== 'cancelled').length,
+    completed: counts?.completed ?? allBookings.filter(b => b.status === 'completed').length,
+    cancelled: counts?.cancelled ?? allBookings.filter(b => b.status === 'cancelled').length,
     packages: allPurchases.length,
   }
+
+  const loadOlderButton = !search.trim() && olderRemaining > 0 && (
+    <button
+      type="button"
+      onClick={loadOlder}
+      disabled={loadingOlder}
+      className="mt-1 mb-5 w-full h-11 rounded-2xl border border-zinc-200 bg-white text-[13px] font-semibold text-zinc-700 active:bg-zinc-50 md:hover:bg-zinc-50 disabled:opacity-60 flex items-center justify-center gap-2"
+    >
+      {loadingOlder
+        ? <div className="w-4 h-4 rounded-full border-2 border-zinc-400 border-t-transparent animate-spin" />
+        : <>Muat riwayat lebih lama <span className="tnum font-medium text-zinc-400">· {olderRemaining} lagi</span></>}
+    </button>
+  )
 
   const sectionHead = (label: string, count: string, tone: 'ink' | 'amber' | 'muted' = 'ink') => (
     <div className="flex items-baseline justify-between mb-2.5">
@@ -369,6 +460,9 @@ export default function OrdersPage() {
 
       <div className="flex-1 overflow-y-auto pb-28 md:pb-12">
         <div className="px-5 md:px-8 pt-3 max-w-6xl">
+        {search.trim() && searchCapped > 0 && tab !== 'packages' && (
+          <p className="mb-3 text-[12px] text-zinc-400">Menampilkan {searchCapped} hasil terbaru. Ketik lebih lengkap untuk mempersempit.</p>
+        )}
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="w-5 h-5 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
@@ -567,7 +661,10 @@ export default function OrdersPage() {
             )}
           </div>
         ) : filtered.length === 0 ? (
-          emptyState('M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01', 'Belum ada pesanan')
+          <>
+            {emptyState('M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01', 'Belum ada pesanan')}
+            {(tab === 'all' || tab === 'completed' || tab === 'cancelled') && loadOlderButton}
+          </>
         ) : (
           <div>
             {tab === 'all' && upcomingGrouped.length > 0 && sectionHead('Mendatang', `${upcomingBookings.length} janji`)}
@@ -669,6 +766,8 @@ export default function OrdersPage() {
               </div>
             ))}
 
+            {(tab === 'completed' || tab === 'cancelled') && loadOlderButton}
+
             {/* Belum Diproses — past confirmed bookings needing action */}
             {tab === 'all' && unprocessedGrouped.length > 0 && (
               <div className="mb-5 pt-1">
@@ -721,7 +820,7 @@ export default function OrdersPage() {
             )}
 
             {/* Riwayat — completed & cancelled only */}
-            {tab === 'all' && historyGrouped.length > 0 && (
+            {tab === 'all' && (historyGrouped.length > 0 || !!loadOlderButton) && (
               <>
                 <button
                   type="button"
@@ -730,7 +829,7 @@ export default function OrdersPage() {
                 >
                   <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500">Riwayat</span>
                   <span className="flex items-center gap-2 text-[12px] text-zinc-400 tnum">
-                    {historyBookings.length} janji
+                    {search.trim() ? historyBookings.length : (counts?.history ?? historyBookings.length)} janji
                     <svg
                       className="w-3.5 h-3.5 flex-shrink-0 transition-transform"
                       style={{ transform: riwayatExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
@@ -788,6 +887,7 @@ export default function OrdersPage() {
                     </div>
                   </div>
                 ))}
+                {riwayatExpanded && loadOlderButton}
               </>
             )}
 

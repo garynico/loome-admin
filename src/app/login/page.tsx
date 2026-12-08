@@ -26,7 +26,8 @@ export default function LoginPage() {
     if (res.ok) {
       router.push('/calendar')
     } else {
-      setError('Username atau password salah')
+      const body = await res.json().catch(() => ({}))
+      setError(res.status === 503 && body.error ? body.error : 'Username atau password salah')
       setLoading(false)
     }
   }

@@ -18,7 +18,105 @@ async function attachServices(bookings: Record<string, unknown>[]) {
   })
 }
 
+const BOOKING_SELECT = '*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)'
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+function intParam(v: string | null, min: number, max: number, fallback: number) {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback
+}
+
+// Pesanan loads only what it shows: bookings still to do, plus everything
+// from the last few weeks ("recent"). Older finished/cancelled bookings come
+// in pages ("older") when someone taps "load more". The two views split the
+// table exactly, so no booking is in both or in neither.
+async function recentBookings(since: string) {
+  return fetchAllRows(() =>
+    supabase.from('bookings')
+      .select(BOOKING_SELECT)
+      .or(`status.eq.confirmed,date.gte.${since},and(date.is.null,status.neq.cancelled)`)
+      .order('date').order('time').order('id')
+  )
+}
+
+async function olderBookings(since: string, offset: number, limit: number) {
+  return supabase.from('bookings')
+    .select(BOOKING_SELECT)
+    .in('status', ['completed', 'cancelled'])
+    .or(`date.lt.${since},and(date.is.null,status.eq.cancelled)`)
+    .order('date', { ascending: false, nullsFirst: false })
+    .order('time', { ascending: false })
+    .order('id', { ascending: false })
+    .range(offset, offset + limit - 1)
+}
+
+// Search across all bookings by customer name or service name, newest first.
+// Very common words (a popular service) are capped to the newest results so
+// a search never downloads the whole table; `capped` says when that happened.
+const SEARCH_LIMIT = 200
+
+async function searchBookings(q: string) {
+  // Treat % _ and \ in what was typed as plain characters, not wildcards.
+  const pattern = `%${q.slice(0, 60).replace(/[%_\\]/g, m => '\\' + m)}%`
+  const { data: svcs, error: svcErr } = await supabase.from('services').select('id').ilike('name', pattern)
+  if (svcErr) return { data: [], error: svcErr, capped: false }
+  const svcIds = (svcs ?? []).map(s => s.id as string)
+
+  const byCustomer = supabase.from('bookings')
+    .select(BOOKING_SELECT.replace('customer:customers(*)', 'customer:customers!inner(*)'))
+    .ilike('customer.name', pattern)
+    .order('date', { ascending: false, nullsFirst: true })
+    .limit(SEARCH_LIMIT + 1)
+  const byService = svcIds.length
+    ? supabase.from('bookings')
+        .select(BOOKING_SELECT)
+        // service_ids is a JSON list, so check "contains this id" per service.
+        .or([`service_id.in.(${svcIds.join(',')})`, ...svcIds.map(id => `service_ids.cs.["${id}"]`)].join(','))
+        .order('date', { ascending: false, nullsFirst: true })
+        .limit(SEARCH_LIMIT + 1)
+    : null
+
+  const [a, b] = await Promise.all([byCustomer, byService ?? Promise.resolve({ data: [], error: null })])
+  const error = a.error ?? b.error
+  if (error) return { data: [], error, capped: false }
+  const seen = new Set<string>()
+  const rows = ([...(a.data ?? []), ...(b.data ?? [])] as { id: string; date: string | null }[])
+    .filter(r => {
+      if (seen.has(r.id)) return false
+      seen.add(r.id)
+      return true
+    })
+    // newest first; bookings without a date yet go on top
+    .sort((x, y) => (y.date ?? '9999').localeCompare(x.date ?? '9999'))
+  return { data: rows.slice(0, SEARCH_LIMIT), error: null, capped: rows.length > SEARCH_LIMIT }
+}
+
 export async function GET(req: NextRequest) {
+  const view = req.nextUrl.searchParams.get('view')
+  const since = req.nextUrl.searchParams.get('since')
+  const q = req.nextUrl.searchParams.get('q')?.trim()
+
+  if (q) {
+    const { data, error, capped } = await searchBookings(q)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json(await attachServices(data as Record<string, unknown>[]), {
+      headers: capped ? { 'X-Search-Capped': String(SEARCH_LIMIT) } : undefined,
+    })
+  }
+
+  if (view === 'recent' || view === 'older') {
+    if (!since || !DAY.test(since)) return NextResponse.json({ error: 'since=YYYY-MM-DD is required' }, { status: 400 })
+    const { data, error } = view === 'recent'
+      ? await recentBookings(since)
+      : await olderBookings(
+          since,
+          intParam(req.nextUrl.searchParams.get('offset'), 0, 1_000_000, 0),
+          intParam(req.nextUrl.searchParams.get('limit'), 1, 200, 100),
+        )
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json(await attachServices((data ?? []) as Record<string, unknown>[]))
+  }
+
   const date = req.nextUrl.searchParams.get('date')
   const month = req.nextUrl.searchParams.get('month')
   const customerId = req.nextUrl.searchParams.get('customer_id')
@@ -26,7 +124,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await fetchAllRows(() => {
     let query = supabase
       .from('bookings')
-      .select('*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)')
+      .select(BOOKING_SELECT)
       .order('date')
       .order('time')
       .order('id')

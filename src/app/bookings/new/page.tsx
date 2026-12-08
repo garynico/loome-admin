@@ -6,6 +6,7 @@ import { format, parseISO } from 'date-fns'
 import { id } from 'date-fns/locale'
 import type { Customer, Service, CustomerPackage, Package } from '@/types'
 import TimePicker from '@/components/TimePicker'
+import { MAPS_LINK } from '@/lib/branch'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -339,7 +340,7 @@ function NewBookingForm() {
       `📋 Layanan: ${savedBooking.serviceNames.join(', ')}\n` +
       (dateFormatted ? `📅 Tanggal: ${dateFormatted}\n` : '') +
       (savedBooking.time ? `⏰ Waktu: ${savedBooking.time.slice(0, 5)}\n` : '') +
-      `\nLokasi:\n📍Loome Hair Removal\nmaps.app.goo.gl/ZAgDR6Ewjppjf5JP7?g_st=ic\n\n` +
+      `\nLokasi:\n📍Loome Hair Removal\n${MAPS_LINK}\n\n` +
       `Ditunggu kedatangannya! 💚`
     )
 

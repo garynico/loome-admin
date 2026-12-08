@@ -1,10 +1,14 @@
 ﻿export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { checkCredentials, signToken, COOKIE_NAME } from '@/lib/auth'
+import { checkCredentials, loginConfigured, signToken, COOKIE_NAME } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
-  const { username, password } = await req.json()
+  const { username, password } = await req.json().catch(() => ({}))
+
+  if (!loginConfigured()) {
+    return NextResponse.json({ error: 'Login belum diatur. Isi ADMIN_USERNAME dan ADMIN_PASSWORD di pengaturan Vercel.' }, { status: 503 })
+  }
 
   if (!checkCredentials(username, password)) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })

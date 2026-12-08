@@ -1,16 +1,14 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { format, subMonths, addMonths, parseISO } from 'date-fns'
 import { id } from 'date-fns/locale'
-import type { BookingWithRelations, CustomerPackage } from '@/types'
 import BottomNav from '@/components/BottomNav'
 import { BackIcon } from '@/components/icons'
 import BranchTag from '@/components/BranchTag'
 import Image from 'next/image'
-
-const CORRECT_PIN = '020422'
+import { PIN_HEADER } from '@/lib/pin-header'
 
 function formatPrice(p: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(p)
@@ -23,64 +21,148 @@ function formatShort(p: number) {
   return p.toString()
 }
 
-function bookingTotal(b: BookingWithRelations): number {
-  const svcList = b.services?.length ? b.services : b.service ? [b.service] : []
-  return b.custom_price ?? svcList.reduce((s, x) => s + x.price, 0)
+type Txn = { id: string; type: 'booking' | 'package'; customerName: string; label: string; amount: number; date: string }
+
+type MonthData = {
+  month: string
+  totalRev: number; bookingRev: number; pkgRev: number; avg: number
+  completedCount: number; confirmedCount: number; cancelledCount: number; cancelRate: number
+  pkgCount: number
+  momGrowth: number | null
+  svcTop: { id: string; name: string; gender: string; count: number; revenue: number }[]
+  svcTotal: number
+  transactions: Txn[]
+}
+
+type Overview = {
+  trend: { month: string; revenue: number }[]
+  allTimeRev: number
+  outstanding: { count: number; total: number; top: { id: string; name: string; amount: number }[] }
+}
+
+async function getWithPin<T>(url: string, pin: string): Promise<T> {
+  const res = await fetch(url, { headers: { [PIN_HEADER]: pin } })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.error ?? `Gagal memuat data (${res.status})`)
+  }
+  return res.json()
 }
 
 export default function DashboardPage() {
   const router = useRouter()
   const [pin, setPin] = useState('')
-  const [unlocked, setUnlocked] = useState(false)
+  // The PIN that the server accepted; sent along with every revenue request.
+  const [unlockedPin, setUnlockedPin] = useState<string | null>(null)
+  const [checkingPin, setCheckingPin] = useState(false)
+  const [pinMsg, setPinMsg] = useState('')
   const [shake, setShake] = useState(false)
 
-  const [bookings, setBookings] = useState<BookingWithRelations[]>([])
-  const [pkgPurchases, setPkgPurchases] = useState<CustomerPackage[]>([])
-  const [loading, setLoading] = useState(true)
+  // Revenue figures are added up on the server; the page only receives the
+  // totals. Months already fetched are kept, so flipping back is instant.
+  const [overview, setOverview] = useState<Overview | null>(null)
+  const [months, setMonths] = useState<Record<string, MonthData>>({})
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const inFlight = useRef(new Set<string>())
+  const lastLoad = useRef(0)
+  const lastShown = useRef<MonthData | null>(null)
 
   const now = new Date()
-  const [selectedMonth, setSelectedMonth] = useState(format(now, 'yyyy-MM'))
+  const currentMonth = format(now, 'yyyy-MM')
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [txnExpanded, setTxnExpanded] = useState(false)
 
-  async function fetchData() {
-    const [b, p] = await Promise.all([
-      fetch('/api/bookings').then(r => r.ok ? r.json() : []),
-      fetch('/api/customer-packages').then(r => r.ok ? r.json() : []),
-    ])
-    setBookings(b)
-    setPkgPurchases(p)
-    setLoading(false)
-  }
+  useEffect(() => {
+    if (!unlockedPin) return
+    lastLoad.current = Date.now()
+    setLoadError('')
+    getWithPin<Overview>(`/api/dashboard/overview?current=${currentMonth}`, unlockedPin)
+      .then(setOverview)
+      .catch(e => setLoadError(e.message))
+    // currentMonth only changes across midnight on the 1st; reloadKey covers it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlockedPin, reloadKey])
 
   useEffect(() => {
-    if (!unlocked) return
-    fetchData()
-  }, [unlocked])
+    if (!unlockedPin || months[selectedMonth] || inFlight.current.has(selectedMonth)) return
+    const month = selectedMonth
+    inFlight.current.add(month)
+    getWithPin<MonthData>(`/api/dashboard/month?month=${month}`, unlockedPin)
+      .then(d => setMonths(prev => ({ ...prev, [month]: d })))
+      .catch(e => setLoadError(e.message))
+      .finally(() => inFlight.current.delete(month))
+  }, [unlockedPin, selectedMonth, months])
 
+  // Coming back to the app after a while: fetch fresh figures.
   useEffect(() => {
-    if (!unlocked) return
+    if (!unlockedPin) return
     function onVisible() {
-      if (document.visibilityState === 'visible') fetchData()
+      if (document.visibilityState === 'visible' && Date.now() - lastLoad.current > 60_000) {
+        setMonths({})
+        setReloadKey(k => k + 1)
+      }
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [unlocked])
+  }, [unlockedPin])
 
-  function handleDigit(d: string) {
-    if (pin.length >= 6) return
+  async function handleDigit(d: string) {
+    if (pin.length >= 6 || checkingPin) return
     const next = pin + d
     setPin(next)
-    if (next.length === 6) {
-      if (next === CORRECT_PIN) {
-        setTimeout(() => setUnlocked(true), 150)
-      } else {
-        setShake(true)
-        setTimeout(() => { setPin(''); setShake(false) }, 600)
-      }
+    setPinMsg('')
+    if (next.length < 6) return
+    setCheckingPin(true)
+    const res = await fetch('/api/dashboard/unlock', { method: 'POST', headers: { [PIN_HEADER]: next } }).catch(() => null)
+    setCheckingPin(false)
+    if (res?.ok) {
+      setUnlockedPin(next)
+      return
     }
+    if (!res) setPinMsg('Tidak ada koneksi. Coba lagi.')
+    else if (res.status === 503) setPinMsg((await res.json().catch(() => ({}))).error ?? 'PIN belum diatur.')
+    setShake(true)
+    setTimeout(() => { setPin(''); setShake(false) }, 600)
   }
 
   function handleDelete() { setPin(p => p.slice(0, -1)) }
+
+  function lock() {
+    setUnlockedPin(null)
+    setPin('')
+    setOverview(null)
+    setMonths({})
+    lastShown.current = null
+  }
+
+  function retry() {
+    setLoadError('')
+    setMonths({})
+    setReloadKey(k => k + 1)
+  }
+
+  async function exportRevenue() {
+    if (!unlockedPin || exporting) return
+    setExporting(true)
+    try {
+      const res = await fetch(`/api/export/revenue?month=${selectedMonth}`, { headers: { [PIN_HEADER]: unlockedPin } })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `status ${res.status}`)
+      const blob = await res.blob()
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `Revenue ${selectedMonth}.xlsx`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch (err) {
+      alert('Gagal export: ' + (err instanceof Error ? err.message : String(err)))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   function prevMonth() {
     const d = subMonths(new Date(selectedMonth + '-01'), 1)
@@ -93,141 +175,27 @@ export default function DashboardPage() {
     if (d <= now) { setSelectedMonth(format(d, 'yyyy-MM')); setTxnExpanded(false) }
   }
 
-  const isCurrentMonth = selectedMonth === format(now, 'yyyy-MM')
+  const isCurrentMonth = selectedMonth === currentMonth
 
-  const trendMonths = useMemo(() =>
-    Array.from({ length: 6 }, (_, i) => format(subMonths(now, 5 - i), 'yyyy-MM')),
-  [])
+  // While a newly chosen month loads, keep showing the last one (dimmed)
+  // instead of flashing a spinner.
+  const monthData = months[selectedMonth] ?? null
+  if (monthData) lastShown.current = monthData
+  const metrics = monthData ?? lastShown.current
+  const monthLoading = !monthData
 
-  function monthRevenue(m: string) {
-    const bookingRev = bookings
-      .filter(b => b.status === 'completed' && b.date?.startsWith(m))
-      .reduce((sum, b) => sum + bookingTotal(b), 0)
-    const pkgRev = pkgPurchases
-      .filter(p => p.purchased_at.startsWith(m) && p.status !== 'cancelled')
-      .reduce((sum, p) => sum + p.paid_price, 0)
-    return bookingRev + pkgRev
-  }
-
-  const trendData = useMemo(() =>
-    trendMonths.map(m => ({ month: m, revenue: monthRevenue(m) })),
-    [trendMonths, bookings, pkgPurchases]
-  )
-
+  const trendData = overview?.trend ?? []
   const maxTrend = Math.max(...trendData.map(d => d.revenue), 1)
+  const maxSvcCount = Math.max(...(metrics?.svcTop ?? []).map(s => s.count), 1)
 
-  // All-time total
-  const allTimeRev = useMemo(() => {
-    const bRev = bookings.filter(b => b.status === 'completed').reduce((sum, b) => sum + bookingTotal(b), 0)
-    const pRev = pkgPurchases.filter(p => p.status !== 'cancelled').reduce((sum, p) => sum + p.paid_price, 0)
-    return bRev + pRev
-  }, [bookings, pkgPurchases])
-
-  const metrics = useMemo(() => {
-    const completed = bookings.filter(b => b.status === 'completed' && b.date?.startsWith(selectedMonth))
-    const confirmed = bookings.filter(b => b.status === 'confirmed' && b.date?.startsWith(selectedMonth))
-    const cancelled = bookings.filter(b => b.status === 'cancelled' && b.date?.startsWith(selectedMonth))
-    const monthPkgs = pkgPurchases.filter(p => p.purchased_at.startsWith(selectedMonth) && p.status !== 'cancelled')
-
-    const bookingRev = completed.reduce((sum, b) => sum + bookingTotal(b), 0)
-    const pkgRev = monthPkgs.reduce((sum, p) => sum + p.paid_price, 0)
-    const totalRev = bookingRev + pkgRev
-    const avg = completed.length > 0 ? Math.round(bookingRev / completed.length) : 0
-    const totalBooked = completed.length + cancelled.length
-    const cancelRate = totalBooked > 0 ? Math.round((cancelled.length / totalBooked) * 100) : 0
-
-    // MoM comparison
-    const prevMonthStr = format(subMonths(new Date(selectedMonth + '-01'), 1), 'yyyy-MM')
-    const prevRev = monthRevenue(prevMonthStr)
-    const momGrowth = prevRev > 0 ? Math.round(((totalRev - prevRev) / prevRev) * 100) : null
-
-    // Outstanding DP
-    const outstanding = bookings.filter(b => b.dp_amount > 0 && b.status !== 'completed' && b.status !== 'cancelled')
-    const outstandingTotal = outstanding.reduce((sum, b) => sum + (bookingTotal(b) - b.dp_amount), 0)
-
-    // Service breakdown — keyed by service id, because the men's and women's
-    // versions of a service share the same name ("Underarms" ×2).
-    const svcMap: Record<string, { id: string; name: string; gender: string; count: number; revenue: number }> = {}
-    for (const b of completed) {
-      const svcList = b.services?.length ? b.services : b.service ? [b.service] : []
-      for (const s of svcList) {
-        if (!svcMap[s.id]) svcMap[s.id] = { id: s.id, name: s.name, gender: s.gender_target, count: 0, revenue: 0 }
-        svcMap[s.id].count++
-        svcMap[s.id].revenue += s.price
-      }
-    }
-    const svcAll = Object.values(svcMap).sort((a, b) => b.count - a.count || b.revenue - a.revenue)
-    const svcBreakdown = svcAll.slice(0, 10)
-    const svcTotal = svcAll.length
-    const maxSvcCount = Math.max(...svcBreakdown.map(s => s.count), 1)
-
-    return {
-      totalRev, bookingRev, pkgRev, avg,
-      completedCount: completed.length,
-      confirmedCount: confirmed.length,
-      cancelledCount: cancelled.length,
-      cancelRate,
-      pkgCount: monthPkgs.length,
-      outstanding, outstandingTotal,
-      svcBreakdown, svcTotal, maxSvcCount,
-      momGrowth, prevRev,
-    }
-  }, [bookings, pkgPurchases, selectedMonth])
-
-  // A booking's linked package should render merged into the booking's
-  // entry instead of appearing as its own transaction, but only within the
-  // month where the purchase itself happened — a package bought this month
-  // for a visit scheduled next month shouldn't vanish from this month's
-  // history just because that future visit later gets marked completed.
-  const pkgById = useMemo(() => new Map(pkgPurchases.map(p => [p.id, p])), [pkgPurchases])
-
-  // Combined transaction list for selected month, newest first
-  const transactions = useMemo(() => {
-    const bookingTxns = bookings
-      .filter(b => b.status === 'completed' && b.date?.startsWith(selectedMonth))
-      .map(b => {
-        const linkedPkg = b.linked_package && pkgById.get(b.linked_package.id)?.purchased_at.startsWith(selectedMonth)
-          ? b.linked_package
-          : null
-        const svcLabel = (b.services?.length ? b.services.map(s => s.name).join(', ') : b.service?.name) ?? 'Layanan'
-        const label = linkedPkg ? `${svcLabel} + Beli Paket: ${linkedPkg.package_name}` : svcLabel
-        return {
-          id: b.id,
-          type: 'booking' as const,
-          customerName: b.customer?.name ?? '—',
-          label,
-          amount: bookingTotal(b) + (linkedPkg?.paid_price ?? 0),
-          date: b.date!,
-          sortKey: b.date! + (b.time ?? '99:99'),
-        }
-      })
-    const mergedPackageIds = new Set(
-      bookings
-        .filter(b => b.status === 'completed' && b.date?.startsWith(selectedMonth) && b.linked_package
-          && pkgById.get(b.linked_package.id)?.purchased_at.startsWith(selectedMonth))
-        .map(b => b.linked_package!.id)
-    )
-    const pkgTxns = pkgPurchases
-      .filter(p => p.purchased_at.startsWith(selectedMonth) && p.status !== 'cancelled' && !mergedPackageIds.has(p.id))
-      .map(p => ({
-        id: p.id,
-        type: 'package' as const,
-        customerName: p.customer?.name ?? '—',
-        label: p.package_name,
-        amount: p.paid_price,
-        date: p.purchased_at.slice(0, 10),
-        sortKey: p.purchased_at,
-      }))
-    return [...bookingTxns, ...pkgTxns].sort((a, b) => b.sortKey.localeCompare(a.sortKey))
-  }, [bookings, pkgPurchases, selectedMonth, pkgById])
-
+  const transactions = metrics?.transactions ?? []
   const TXN_PREVIEW = 5
   const visibleTxns = txnExpanded ? transactions : transactions.slice(0, TXN_PREVIEW)
 
   const monthLabel = format(new Date(selectedMonth + '-01'), 'MMMM yyyy', { locale: id })
 
   // ── PIN screen ──────────────────────────────────────────────────────────────
-  if (!unlocked) {
+  if (!unlockedPin) {
     const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫']
     return (
       <div className="flex flex-col items-center justify-center h-[100dvh] bg-[#09090B]">
@@ -235,7 +203,7 @@ export default function DashboardPage() {
           <Image src="/brand/logo-white.png" alt="Loome" width={900} height={292} priority className="h-9 w-auto opacity-95" />
           <div className="text-center">
             <h1 className="text-white text-[22px] font-extrabold tracking-tight">Ringkasan Bisnis</h1>
-            <p className="text-white/45 text-sm mt-1">Masukkan PIN untuk melanjutkan</p>
+            <p className="text-white/45 text-sm mt-1">{checkingPin ? 'Memeriksa PIN…' : 'Masukkan PIN untuk melanjutkan'}</p>
           </div>
           <div className={`flex gap-4 ${shake ? 'animate-bounce' : ''}`}>
             {Array.from({ length: 6 }, (_, i) => (
@@ -243,6 +211,7 @@ export default function DashboardPage() {
                 style={{ background: i < pin.length ? '#D6E6FF' : 'rgba(255,255,255,0.16)' }} />
             ))}
           </div>
+          {pinMsg && <p className="-mt-4 text-center text-[13px] font-medium text-red-300">{pinMsg}</p>}
           <div className="grid grid-cols-3 gap-3 w-full">
             {keys.map((k, i) => {
               if (k === '') return <div key={i} />
@@ -281,18 +250,19 @@ export default function DashboardPage() {
             <BranchTag />
           </div>
           <div className="flex items-center gap-1.5">
-            <a
-              href={`/api/export/revenue?month=${selectedMonth}`}
-              className="w-9 h-9 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700 active:bg-zinc-100 md:hover:bg-zinc-100"
+            <button
+              onClick={exportRevenue}
+              disabled={exporting}
+              className="w-9 h-9 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700 active:bg-zinc-100 md:hover:bg-zinc-100 disabled:opacity-50"
               aria-label="Export revenue"
               title="Export"
             >
               <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
               </svg>
-            </a>
+            </button>
             <button
-              onClick={() => setUnlocked(false)}
+              onClick={lock}
               className="w-9 h-9 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700 active:bg-zinc-100 md:hover:bg-zinc-100"
               aria-label="Kunci"
               title="Kunci"
@@ -314,13 +284,18 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {loading ? (
+      {loadError && !(metrics && overview) ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 px-8 text-center">
+          <p className="text-sm text-zinc-500">{loadError}</p>
+          <button onClick={retry} className="h-10 px-5 rounded-full bg-zinc-900 text-white text-[13px] font-semibold">Coba lagi</button>
+        </div>
+      ) : !metrics || !overview ? (
         <div className="flex-1 flex items-center justify-center">
           <div className="w-6 h-6 rounded-full border-2 border-zinc-900 border-t-transparent animate-spin" />
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto pb-28 md:pb-12">
-          <div className="px-5 md:px-8 pt-1 max-w-6xl grid grid-cols-1 gap-2.5 md:gap-4 md:grid-cols-2 items-start">
+          <div className={`px-5 md:px-8 pt-1 max-w-6xl grid grid-cols-1 gap-2.5 md:gap-4 md:grid-cols-2 items-start transition-opacity ${monthLoading ? 'opacity-50 pointer-events-none' : ''}`}>
 
           {/* Left column */}
           <div className="space-y-2.5 md:space-y-4">
@@ -373,7 +348,7 @@ export default function DashboardPage() {
             {/* All-time total */}
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-accent-ink/10">
               <p className="text-[11px] text-accent-ink/55">Total semua waktu</p>
-              <p className="text-[13px] font-bold tnum">{formatShort(allTimeRev)}</p>
+              <p className="text-[13px] font-bold tnum">{formatShort(overview.allTimeRev)}</p>
             </div>
           </div>
 
@@ -403,25 +378,25 @@ export default function DashboardPage() {
           </div>
 
           {/* Outstanding DP alert */}
-          {metrics.outstanding.length > 0 && (
+          {overview.outstanding.count > 0 && (
             <div className="p-4 rounded-[22px] bg-amber-50 border border-amber-200/70">
               <div className="flex items-center gap-2 mb-2.5">
                 <svg className="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <p className="text-[13.5px] font-bold text-amber-800">
-                  {metrics.outstanding.length} tagihan sisa · <span className="tnum">{formatShort(metrics.outstandingTotal)}</span>
+                  {overview.outstanding.count} tagihan sisa · <span className="tnum">{formatShort(overview.outstanding.total)}</span>
                 </p>
               </div>
               <div className="space-y-1.5">
-                {metrics.outstanding.slice(0, 3).map(b => (
-                  <div key={b.id} className="flex justify-between items-center text-[12.5px]">
-                    <span className="text-amber-800 font-medium truncate pr-3">{b.customer?.name}</span>
-                    <span className="text-amber-700 font-semibold tnum flex-shrink-0">{formatPrice(bookingTotal(b) - b.dp_amount)}</span>
+                {overview.outstanding.top.map(o => (
+                  <div key={o.id} className="flex justify-between items-center text-[12.5px]">
+                    <span className="text-amber-800 font-medium truncate pr-3">{o.name}</span>
+                    <span className="text-amber-700 font-semibold tnum flex-shrink-0">{formatPrice(o.amount)}</span>
                   </div>
                 ))}
-                {metrics.outstanding.length > 3 && (
-                  <p className="text-[12px] text-amber-600">+{metrics.outstanding.length - 3} lainnya</p>
+                {overview.outstanding.count > 3 && (
+                  <p className="text-[12px] text-amber-600">+{overview.outstanding.count - 3} lainnya</p>
                 )}
               </div>
             </div>
@@ -505,15 +480,15 @@ export default function DashboardPage() {
           )}
 
           {/* Top 10 services */}
-          {metrics.svcBreakdown.length > 0 && (
+          {metrics.svcTop.length > 0 && (
             <div className={`${card} p-4 md:p-5 md:col-span-2`}>
               <div className="flex items-baseline justify-between mb-3.5">
-                <p className="text-[14px] font-bold text-zinc-900">Top {metrics.svcBreakdown.length} layanan</p>
+                <p className="text-[14px] font-bold text-zinc-900">Top {metrics.svcTop.length} layanan</p>
                 <span className="text-[11.5px] text-zinc-400 tnum">dari {metrics.svcTotal} layanan</span>
               </div>
               <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-3.5">
-                {metrics.svcBreakdown.map((s, i) => {
-                  const barWidth = Math.round((s.count / metrics.maxSvcCount) * 100)
+                {metrics.svcTop.map((s, i) => {
+                  const barWidth = Math.round((s.count / maxSvcCount) * 100)
                   const color = svcColors[Math.min(i, svcColors.length - 1)]
                   const genderLabel = s.gender === 'male' ? 'Pria' : s.gender === 'female' ? 'Wanita' : null
                   return (

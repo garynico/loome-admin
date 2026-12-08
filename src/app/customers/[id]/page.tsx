@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
 import { id } from 'date-fns/locale'
 import type { Customer, BookingWithRelations, CustomerPackage } from '@/types'
+import { MAPS_LINK } from '@/lib/branch'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
@@ -161,7 +162,7 @@ export default function CustomerProfilePage() {
     (nextBooking.date ? `📅 Tanggal: ${format(parseISO(nextBooking.date), 'EEEE, d MMMM yyyy', { locale: id })}\n` : '') +
     (nextBooking.time ? `⏰ Waktu: ${nextBooking.time.slice(0, 5)}\n` : '') +
     `\n` +
-    `Lokasi:\n📍Loome Hair Removal\nmaps.app.goo.gl/ZAgDR6Ewjppjf5JP7?g_st=ic\n\n` +
+    `Lokasi:\n📍Loome Hair Removal\n${MAPS_LINK}\n\n` +
     `Mohon dibantu konfirmasi dengan memilih salah satu jawaban: Hadir, Batal, Reschedule.\n` +
     `Terimakasih banyak kak! 💚`
   ) : null
