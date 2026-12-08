@@ -1,16 +1,18 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { change, dbError, embed, rows } from '@/lib/db'
 
 export async function GET() {
-  const { data, error } = await supabase
-    .from('packages')
-    .select('*, service:services(*)')
-    .eq('is_active', true)
-    .order('name')
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data)
+  try {
+    const data = await rows(
+      `select p.*, ${embed('services', 'p.service_id')} as service
+       from packages p where p.is_active = true order by p.name`,
+    )
+    return NextResponse.json(data)
+  } catch (e) {
+    return dbError(e)
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -18,11 +20,15 @@ export async function POST(req: NextRequest) {
   if (!name?.trim() || !sessions || !price) {
     return NextResponse.json({ error: 'Name, sessions and price are required' }, { status: 400 })
   }
-  const { data, error } = await supabase
-    .from('packages')
-    .insert({ name: name.trim(), service_id: service_id || null, sessions: Number(sessions), price: Number(price), gender_target: gender_target || 'all' })
-    .select('*, service:services(*)')
-    .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data, { status: 201 })
+  try {
+    const data = await change(
+      `insert into packages (name, service_id, sessions, price, gender_target)
+       values ($1, $2, $3, $4, $5) returning *`,
+      `select w.*, ${embed('services', 'w.service_id')} as service from w`,
+      [name.trim(), service_id || null, Number(sessions), Number(price), gender_target || 'all'],
+    )
+    return NextResponse.json(data, { status: 201 })
+  } catch (e) {
+    return dbError(e)
+  }
 }

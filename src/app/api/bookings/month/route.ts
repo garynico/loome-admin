@@ -1,7 +1,7 @@
 ﻿export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { dbError, rows } from '@/lib/db'
 
 export async function GET(req: NextRequest) {
   const month = req.nextUrl.searchParams.get('month')
@@ -12,13 +12,11 @@ export async function GET(req: NextRequest) {
   const lastDay = new Date(Number(year), Number(mon), 0).getDate()
   const end = `${year}-${mon.padStart(2, '0')}-${lastDay}`
 
-  const { data, error } = await supabase
-    .from('bookings')
-    .select('date')
-    .gte('date', start)
-    .lte('date', end)
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data)
+  try {
+    return NextResponse.json(
+      await rows('select date from bookings where date >= $1 and date <= $2 order by date', [start, end]),
+    )
+  } catch (e) {
+    return dbError(e)
+  }
 }
-

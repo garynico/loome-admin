@@ -1,16 +1,13 @@
 ﻿export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, fetchAllRows } from '@/lib/supabase'
+import { adjustSessionsQuery, bookingColumns, changeQuery, db, dbError, rows, servicesByIds } from '@/lib/db'
 import { parsePackageIds } from '@/lib/packages'
 
 async function attachServices(bookings: Record<string, unknown>[]) {
   const allIds = Array.from(new Set(bookings.flatMap(b => (b.service_ids as string[] | null) ?? [])))
   const serviceMap: Record<string, unknown> = {}
-  if (allIds.length > 0) {
-    const { data } = await supabase.from('services').select('*').in('id', allIds)
-    for (const s of data ?? []) serviceMap[(s as { id: string }).id] = s
-  }
+  for (const s of await servicesByIds(allIds)) serviceMap[(s as { id: string }).id] = s
   return bookings.map(b => {
     const ids = (b.service_ids as string[] | null) ?? (b.service_id ? [b.service_id as string] : [])
     const services = ids.map(id => serviceMap[id]).filter(Boolean)
@@ -18,7 +15,7 @@ async function attachServices(bookings: Record<string, unknown>[]) {
   })
 }
 
-const BOOKING_SELECT = '*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)'
+const BOOKING_COLUMNS = bookingColumns('b')
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 function intParam(v: string | null, min: number, max: number, fallback: number) {
@@ -30,24 +27,24 @@ function intParam(v: string | null, min: number, max: number, fallback: number) 
 // from the last few weeks ("recent"). Older finished/cancelled bookings come
 // in pages ("older") when someone taps "load more". The two views split the
 // table exactly, so no booking is in both or in neither.
-async function recentBookings(since: string) {
-  return fetchAllRows(() =>
-    supabase.from('bookings')
-      .select(BOOKING_SELECT)
-      .or(`status.eq.confirmed,date.gte.${since},and(date.is.null,status.neq.cancelled)`)
-      .order('date').order('time').order('id')
+function recentBookings(since: string) {
+  return rows(
+    `select ${BOOKING_COLUMNS} from bookings b
+     where b.status = 'confirmed' or b.date >= $1 or (b.date is null and b.status <> 'cancelled')
+     order by b.date, b.time, b.id`,
+    [since],
   )
 }
 
-async function olderBookings(since: string, offset: number, limit: number) {
-  return supabase.from('bookings')
-    .select(BOOKING_SELECT)
-    .in('status', ['completed', 'cancelled'])
-    .or(`date.lt.${since},and(date.is.null,status.eq.cancelled)`)
-    .order('date', { ascending: false, nullsFirst: false })
-    .order('time', { ascending: false })
-    .order('id', { ascending: false })
-    .range(offset, offset + limit - 1)
+function olderBookings(since: string, offset: number, limit: number) {
+  return rows(
+    `select ${BOOKING_COLUMNS} from bookings b
+     where b.status in ('completed', 'cancelled')
+       and (b.date < $1 or (b.date is null and b.status = 'cancelled'))
+     order by b.date desc nulls last, b.time desc, b.id desc
+     offset $2 limit $3`,
+    [since, offset, limit],
+  )
 }
 
 // Search across all bookings by customer name or service name, newest first.
@@ -58,29 +55,30 @@ const SEARCH_LIMIT = 200
 async function searchBookings(q: string) {
   // Treat % _ and \ in what was typed as plain characters, not wildcards.
   const pattern = `%${q.slice(0, 60).replace(/[%_\\]/g, m => '\\' + m)}%`
-  const { data: svcs, error: svcErr } = await supabase.from('services').select('id').ilike('name', pattern)
-  if (svcErr) return { data: [], error: svcErr, capped: false }
-  const svcIds = (svcs ?? []).map(s => s.id as string)
+  const svcIds = (await rows<{ id: string }>('select id from services where name ilike $1', [pattern])).map(s => s.id)
 
-  const byCustomer = supabase.from('bookings')
-    .select(BOOKING_SELECT.replace('customer:customers(*)', 'customer:customers!inner(*)'))
-    .ilike('customer.name', pattern)
-    .order('date', { ascending: false, nullsFirst: true })
-    .limit(SEARCH_LIMIT + 1)
-  const byService = svcIds.length
-    ? supabase.from('bookings')
-        .select(BOOKING_SELECT)
-        // service_ids is a JSON list, so check "contains this id" per service.
-        .or([`service_id.in.(${svcIds.join(',')})`, ...svcIds.map(id => `service_ids.cs.["${id}"]`)].join(','))
-        .order('date', { ascending: false, nullsFirst: true })
-        .limit(SEARCH_LIMIT + 1)
-    : null
-
-  const [a, b] = await Promise.all([byCustomer, byService ?? Promise.resolve({ data: [], error: null })])
-  const error = a.error ?? b.error
-  if (error) return { data: [], error, capped: false }
+  const [a, b] = await Promise.all([
+    rows<{ id: string; date: string | null }>(
+      `select ${BOOKING_COLUMNS} from bookings b
+       join customers c on c.id = b.customer_id
+       where c.name ilike $1
+       order by b.date desc nulls first, b.id
+       limit $2`,
+      [pattern, SEARCH_LIMIT + 1],
+    ),
+    svcIds.length
+      ? rows<{ id: string; date: string | null }>(
+          // service_ids is a JSON list: ?| means "contains any of these ids".
+          `select ${BOOKING_COLUMNS} from bookings b
+           where b.service_id::text = any($1::text[]) or b.service_ids ?| $1::text[]
+           order by b.date desc nulls first, b.id
+           limit $2`,
+          [svcIds, SEARCH_LIMIT + 1],
+        )
+      : Promise.resolve([]),
+  ])
   const seen = new Set<string>()
-  const rows = ([...(a.data ?? []), ...(b.data ?? [])] as { id: string; date: string | null }[])
+  const merged = [...a, ...b]
     .filter(r => {
       if (seen.has(r.id)) return false
       seen.add(r.id)
@@ -88,7 +86,7 @@ async function searchBookings(q: string) {
     })
     // newest first; bookings without a date yet go on top
     .sort((x, y) => (y.date ?? '9999').localeCompare(x.date ?? '9999'))
-  return { data: rows.slice(0, SEARCH_LIMIT), error: null, capped: rows.length > SEARCH_LIMIT }
+  return { data: merged.slice(0, SEARCH_LIMIT), capped: merged.length > SEARCH_LIMIT }
 }
 
 export async function GET(req: NextRequest) {
@@ -96,55 +94,57 @@ export async function GET(req: NextRequest) {
   const since = req.nextUrl.searchParams.get('since')
   const q = req.nextUrl.searchParams.get('q')?.trim()
 
-  if (q) {
-    const { data, error, capped } = await searchBookings(q)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    return NextResponse.json(await attachServices(data as Record<string, unknown>[]), {
-      headers: capped ? { 'X-Search-Capped': String(SEARCH_LIMIT) } : undefined,
-    })
-  }
+  try {
+    if (q) {
+      const { data, capped } = await searchBookings(q)
+      return NextResponse.json(await attachServices(data as Record<string, unknown>[]), {
+        headers: capped ? { 'X-Search-Capped': String(SEARCH_LIMIT) } : undefined,
+      })
+    }
 
-  if (view === 'recent' || view === 'older') {
-    if (!since || !DAY.test(since)) return NextResponse.json({ error: 'since=YYYY-MM-DD is required' }, { status: 400 })
-    const { data, error } = view === 'recent'
-      ? await recentBookings(since)
-      : await olderBookings(
-          since,
-          intParam(req.nextUrl.searchParams.get('offset'), 0, 1_000_000, 0),
-          intParam(req.nextUrl.searchParams.get('limit'), 1, 200, 100),
-        )
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    return NextResponse.json(await attachServices((data ?? []) as Record<string, unknown>[]))
-  }
+    if (view === 'recent' || view === 'older') {
+      if (!since || !DAY.test(since)) return NextResponse.json({ error: 'since=YYYY-MM-DD is required' }, { status: 400 })
+      const data = view === 'recent'
+        ? await recentBookings(since)
+        : await olderBookings(
+            since,
+            intParam(req.nextUrl.searchParams.get('offset'), 0, 1_000_000, 0),
+            intParam(req.nextUrl.searchParams.get('limit'), 1, 200, 100),
+          )
+      return NextResponse.json(await attachServices(data))
+    }
 
-  const date = req.nextUrl.searchParams.get('date')
-  const month = req.nextUrl.searchParams.get('month')
-  const customerId = req.nextUrl.searchParams.get('customer_id')
+    const date = req.nextUrl.searchParams.get('date')
+    const month = req.nextUrl.searchParams.get('month')
+    const customerId = req.nextUrl.searchParams.get('customer_id')
 
-  const { data, error } = await fetchAllRows(() => {
-    let query = supabase
-      .from('bookings')
-      .select(BOOKING_SELECT)
-      .order('date')
-      .order('time')
-      .order('id')
-
+    const where: string[] = []
+    const params: unknown[] = []
     if (date) {
-      query = query.eq('date', date)
+      params.push(date)
+      where.push(`b.date = $${params.length}`)
     } else if (month) {
       const [year, mon] = month.split('-')
       const start = `${year}-${mon}-01`
       const end = new Date(Number(year), Number(mon), 0).toISOString().split('T')[0]
-      query = query.gte('date', start).lte('date', end)
+      params.push(start, end)
+      where.push(`b.date >= $${params.length - 1}`, `b.date <= $${params.length}`)
+    }
+    if (customerId) {
+      params.push(customerId)
+      where.push(`b.customer_id = $${params.length}`)
     }
 
-    if (customerId) {
-      query = query.eq('customer_id', customerId)
-    }
-    return query
-  })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(await attachServices(data as Record<string, unknown>[]))
+    const data = await rows(
+      `select ${BOOKING_COLUMNS} from bookings b
+       ${where.length ? `where ${where.join(' and ')}` : ''}
+       order by b.date, b.time, b.id`,
+      params,
+    )
+    return NextResponse.json(await attachServices(data))
+  } catch (e) {
+    return dbError(e)
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -159,33 +159,39 @@ export async function POST(req: NextRequest) {
   const { linked_package_id } = body
   const packageIds = parsePackageIds(body) ?? []
 
-  const { data, error } = await supabase
-    .from('bookings')
-    .insert({
-      customer_id,
-      service_id: ids[0],
-      service_ids: ids,
-      date: date || null,
-      time: time || null,
-      duration_minutes: duration_minutes || null,
-      notes: notes || null,
-      custom_price: custom_price ?? null,
-      dp_amount: dp_amount ?? 0,
-      customer_package_id: packageIds[0] ?? null,
-      customer_package_ids: packageIds,
-      linked_package_id: linked_package_id || null,
-    })
-    .select('*, customer:customers(*), service:services(*), linked_package:customer_packages!linked_package_id(id, package_name, paid_price)')
-    .single()
+  try {
+    // The booking and the session taken from each package it uses are saved
+    // together: either all of it is saved or none of it.
+    const [inserted] = await db().transaction([
+      changeQuery(
+        `insert into bookings
+           (customer_id, service_id, service_ids, date, time, duration_minutes, notes,
+            custom_price, dp_amount, customer_package_id, customer_package_ids, linked_package_id)
+         values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10, $11::uuid[], $12)
+         returning *`,
+        `select ${bookingColumns('w')} from w`,
+        [
+          customer_id,
+          ids[0],
+          JSON.stringify(ids),
+          date || null,
+          time || null,
+          duration_minutes || null,
+          notes || null,
+          custom_price ?? null,
+          dp_amount ?? 0,
+          packageIds[0] ?? null,
+          packageIds,
+          linked_package_id || null,
+        ],
+      ),
+      ...packageIds.map(pkgId => adjustSessionsQuery(pkgId, 1)),
+    ])
+    const data = (inserted as { j: Record<string, unknown> }[])[0].j
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-
-  // Atomically deduct one session from each package used
-  await Promise.all(packageIds.map(pkgId =>
-    supabase.rpc('adjust_package_sessions', { pkg_id: pkgId, delta: 1 })
-  ))
-
-  const [enriched] = await attachServices([data as Record<string, unknown>])
-  return NextResponse.json(enriched, { status: 201 })
+    const [enriched] = await attachServices([data])
+    return NextResponse.json(enriched, { status: 201 })
+  } catch (e) {
+    return dbError(e)
+  }
 }
-

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { change, db, dbError, embed, notFound, row, setClause } from '@/lib/db'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const { sessions_used, status, notes } = await req.json()
@@ -10,18 +10,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (status !== undefined) updates.status = status
   if (notes !== undefined) updates.notes = notes
 
-  const { data, error } = await supabase
-    .from('customer_packages')
-    .update(updates)
-    .eq('id', params.id)
-    .select('*, service:services(*)')
-    .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data)
+  try {
+    const set = setClause(updates, 2)
+    const select = (alias: string) => `select ${alias}.*, ${embed('services', `${alias}.service_id`)} as service`
+    const data = set.params.length
+      ? await change(`update customer_packages set ${set.sql} where id = $1 returning *`, `${select('w')} from w`, [params.id, ...set.params])
+      : await row(`${select('cp')} from customer_packages cp where cp.id = $1`, [params.id])
+    if (!data) return notFound('Paket pelanggan')
+    return NextResponse.json(data)
+  } catch (e) {
+    return dbError(e)
+  }
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
-  const { error } = await supabase.from('customer_packages').delete().eq('id', params.id)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ ok: true })
+  try {
+    await db().query('delete from customer_packages where id = $1', [params.id])
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    return dbError(e)
+  }
 }

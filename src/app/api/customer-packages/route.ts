@@ -1,54 +1,57 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, fetchAllRows } from '@/lib/supabase'
+import { change, dbError, embed, row, rows } from '@/lib/db'
 import { bookingPackageIds } from '@/lib/packages'
 
 export async function GET(req: NextRequest) {
   const customerId = req.nextUrl.searchParams.get('customer_id')
   const status = req.nextUrl.searchParams.get('status')
 
-  const { data, error } = await fetchAllRows(() => {
-    let query = supabase
-      .from('customer_packages')
-      .select('*, service:services(*), customer:customers(*), package:packages(gender_target)')
-      .order('purchased_at', { ascending: true })
-      .order('id')
-    if (customerId) query = query.eq('customer_id', customerId)
-    if (status) query = query.eq('status', status)
-    return query
-  })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  try {
+    const where: string[] = []
+    const params: unknown[] = []
+    if (customerId) { params.push(customerId); where.push(`cp.customer_id = $${params.length}`) }
+    if (status) { params.push(status); where.push(`cp.status = $${params.length}`) }
 
-  // Attach last confirmed booking date per customer_package. Filter by
-  // "used any package" (plus the customer, when given) rather than listing
-  // every package id: that list would grow the request URL without limit.
-  const lastUsedMap: Record<string, string> = {}
-  if (data.length > 0) {
-    const { data: bookings } = await fetchAllRows(() => {
-      let query = supabase
-        .from('bookings')
-        .select('customer_package_id, customer_package_ids, date')
-        .neq('customer_package_ids', '{}')
-        .neq('status', 'cancelled')
-        .not('date', 'is', null)
-        .order('date', { ascending: false })
-        .order('id')
-      if (customerId) query = query.eq('customer_id', customerId)
-      return query
-    })
-    for (const b of bookings) {
-      for (const pkgId of bookingPackageIds(b)) {
-        if (!lastUsedMap[pkgId]) lastUsedMap[pkgId] = b.date
+    const data = await rows(
+      `select cp.*,
+         ${embed('services', 'cp.service_id')} as service,
+         ${embed('customers', 'cp.customer_id')} as customer,
+         ${embed('packages', 'cp.package_id', 'gender_target')} as package
+       from customer_packages cp
+       ${where.length ? `where ${where.join(' and ')}` : ''}
+       order by cp.purchased_at, cp.id`,
+      params,
+    )
+
+    // Attach last confirmed booking date per customer_package. Filter by
+    // "used any package" (plus the customer, when given) rather than listing
+    // every package id.
+    const lastUsedMap: Record<string, string> = {}
+    if (data.length > 0) {
+      const bookings = await rows<{ customer_package_id: string | null; customer_package_ids: string[] | null; date: string }>(
+        `select customer_package_id, customer_package_ids, date from bookings
+         where customer_package_ids <> '{}' and status <> 'cancelled' and date is not null
+         ${customerId ? 'and customer_id = $1' : ''}
+         order by date desc, id`,
+        customerId ? [customerId] : [],
+      )
+      for (const b of bookings) {
+        for (const pkgId of bookingPackageIds(b)) {
+          if (!lastUsedMap[pkgId]) lastUsedMap[pkgId] = b.date
+        }
       }
     }
-  }
 
-  const enriched = data.map((cp: Record<string, unknown>) => ({
-    ...cp,
-    last_booking_date: lastUsedMap[cp.id as string] ?? null,
-  }))
-  return NextResponse.json(enriched)
+    const enriched = data.map(cp => ({
+      ...cp,
+      last_booking_date: lastUsedMap[cp.id as string] ?? null,
+    }))
+    return NextResponse.json(enriched)
+  } catch (e) {
+    return dbError(e)
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -57,31 +60,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'customer_id and package_id are required' }, { status: 400 })
   }
 
-  const { data: pkg, error: pkgErr } = await supabase
-    .from('packages')
-    .select('*')
-    .eq('id', package_id)
-    .single()
-
-  if (pkgErr || !pkg) {
+  let pkg: { name: string; service_id: string | null; sessions: number; price: number } | null = null
+  try {
+    pkg = await row('select * from packages where id = $1', [package_id])
+  } catch {
+    pkg = null
+  }
+  if (!pkg) {
     return NextResponse.json({ error: 'Package not found' }, { status: 404 })
   }
 
-  const { data, error } = await supabase
-    .from('customer_packages')
-    .insert({
-      customer_id,
-      package_id,
-      package_name: pkg.name,
-      service_id: pkg.service_id,
-      sessions_total: pkg.sessions,
-      sessions_used: 0,
-      paid_price: paid_price ?? pkg.price,
-      notes: notes || null,
-    })
-    .select('*, service:services(*)')
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data, { status: 201 })
+  try {
+    const data = await change(
+      `insert into customer_packages
+         (customer_id, package_id, package_name, service_id, sessions_total, sessions_used, paid_price, notes)
+       values ($1, $2, $3, $4, $5, 0, $6, $7) returning *`,
+      `select w.*, ${embed('services', 'w.service_id')} as service from w`,
+      [customer_id, package_id, pkg.name, pkg.service_id, pkg.sessions, paid_price ?? pkg.price, notes || null],
+    )
+    return NextResponse.json(data, { status: 201 })
+  } catch (e) {
+    return dbError(e)
+  }
 }

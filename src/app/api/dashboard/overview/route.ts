@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, fetchAllRows } from '@/lib/supabase'
+import { dbError, embed, rows } from '@/lib/db'
 import { pinError } from '@/lib/pin'
 import { bookingTotal, isMonth, shiftMonth, type BookingRow, type SvcRow } from '@/lib/revenue'
 
@@ -17,53 +17,50 @@ export async function GET(req: NextRequest) {
   const current = req.nextUrl.searchParams.get('current')
   if (!isMonth(current)) return NextResponse.json({ error: 'current=YYYY-MM is required' }, { status: 400 })
 
-  const [svcRes, completedRes, pkgRes, outstandingRes] = await Promise.all([
-    supabase.from('services').select('id, name, price, gender_target'),
-    fetchAllRows<BookingRow & { id: string; date: string | null }>(() =>
-      supabase.from('bookings')
-        .select('id, date, custom_price, service_id, service_ids')
-        .eq('status', 'completed')
-        .order('id')
-    ),
-    fetchAllRows<{ id: string; purchased_at: string; paid_price: number }>(() =>
-      supabase.from('customer_packages')
-        .select('id, purchased_at, paid_price')
-        .neq('status', 'cancelled')
-        .order('id')
-    ),
-    fetchAllRows(() =>
-      supabase.from('bookings')
-        .select('id, dp_amount, custom_price, service_id, service_ids, customer:customers(name)')
-        .gt('dp_amount', 0)
-        .not('status', 'in', '(completed,cancelled)')
-        .order('date')
-        .order('time')
-        .order('id')
-    ),
-  ])
-  const err = svcRes.error ?? completedRes.error ?? pkgRes.error ?? outstandingRes.error
-  if (err) return NextResponse.json({ error: err.message }, { status: 500 })
+  type OutstandingRow = BookingRow & { id: string; dp_amount: number; customer: { name: string } | null }
 
-  const svcById = new Map((svcRes.data as SvcRow[]).map(s => [s.id, s]))
+  let services: SvcRow[], completed: (BookingRow & { id: string; date: string | null })[]
+  let packages: { id: string; purchased_at: string; paid_price: number }[], outstandingRows: OutstandingRow[]
+  try {
+    ;[services, completed, packages, outstandingRows] = await Promise.all([
+      rows<SvcRow>('select id, name, price, gender_target from services'),
+      rows<BookingRow & { id: string; date: string | null }>(
+        `select id, date, custom_price, service_id, service_ids from bookings where status = 'completed' order by id`,
+      ),
+      rows<{ id: string; purchased_at: string; paid_price: number }>(
+        `select id, purchased_at, paid_price from customer_packages where status <> 'cancelled' order by id`,
+      ),
+      rows<OutstandingRow>(
+        `select b.id, b.dp_amount, b.custom_price, b.service_id, b.service_ids,
+           ${embed('customers', 'b.customer_id', 'name')} as customer
+         from bookings b
+         where b.dp_amount > 0 and not (b.status in ('completed', 'cancelled'))
+         order by b.date, b.time, b.id`,
+      ),
+    ])
+  } catch (e) {
+    return dbError(e)
+  }
+
+  const svcById = new Map(services.map(s => [s.id, s]))
 
   const trendMonths = Array.from({ length: 6 }, (_, i) => shiftMonth(current, i - 5))
   const byMonth = new Map(trendMonths.map(m => [m, 0]))
   let allTimeRev = 0
 
-  for (const b of completedRes.data) {
+  for (const b of completed) {
     const total = bookingTotal(b, svcById)
     allTimeRev += total
     const m = b.date?.slice(0, 7)
     if (m && byMonth.has(m)) byMonth.set(m, byMonth.get(m)! + total)
   }
-  for (const p of pkgRes.data) {
+  for (const p of packages) {
     allTimeRev += p.paid_price
     const m = p.purchased_at.slice(0, 7)
     if (byMonth.has(m)) byMonth.set(m, byMonth.get(m)! + p.paid_price)
   }
 
-  type OutstandingRow = BookingRow & { id: string; dp_amount: number; customer: { name: string } | null }
-  const outstanding = (outstandingRes.data as unknown as OutstandingRow[]).map(b => ({
+  const outstanding = outstandingRows.map(b => ({
     id: b.id,
     name: b.customer?.name ?? '',
     amount: bookingTotal(b, svcById) - b.dp_amount,

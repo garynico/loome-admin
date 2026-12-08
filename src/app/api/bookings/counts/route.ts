@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { dbError, row } from '@/lib/db'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -16,19 +16,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'today and since (YYYY-MM-DD) are required' }, { status: 400 })
   }
 
-  const count = () => supabase.from('bookings').select('id', { count: 'exact', head: true })
-  const results = await Promise.all([
-    count(),
-    count().eq('status', 'confirmed').gte('date', today),
-    count().is('date', null).neq('status', 'cancelled'),
-    count().eq('status', 'completed'),
-    count().eq('status', 'cancelled'),
-    count().in('status', ['completed', 'cancelled']).not('date', 'is', null),
-    count().in('status', ['completed', 'cancelled']).or(`date.lt.${since},and(date.is.null,status.eq.cancelled)`),
-  ])
-  const failed = results.find(r => r.error)
-  if (failed?.error) return NextResponse.json({ error: failed.error.message }, { status: 500 })
-
-  const [all, upcoming, unscheduled, completed, cancelled, history, older] = results.map(r => r.count ?? 0)
-  return NextResponse.json({ all, upcoming, unscheduled, completed, cancelled, history, older })
+  try {
+    const counts = await row(
+      `select
+         count(*)::int as "all",
+         count(*) filter (where status = 'confirmed' and date >= $1)::int as upcoming,
+         count(*) filter (where date is null and status <> 'cancelled')::int as unscheduled,
+         count(*) filter (where status = 'completed')::int as completed,
+         count(*) filter (where status = 'cancelled')::int as cancelled,
+         count(*) filter (where status in ('completed', 'cancelled') and date is not null)::int as history,
+         count(*) filter (where status in ('completed', 'cancelled')
+                            and (date < $2 or (date is null and status = 'cancelled')))::int as older
+       from bookings`,
+      [today, since],
+    )
+    return NextResponse.json(counts)
+  } catch (e) {
+    return dbError(e)
+  }
 }

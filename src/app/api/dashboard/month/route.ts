@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, fetchAllRows } from '@/lib/supabase'
+import { dbError, embed, rows } from '@/lib/db'
 import { pinError } from '@/lib/pin'
 import { bookingServices, bookingTotal, isMonth, monthRange, shiftMonth, type BookingRow, type SvcRow } from '@/lib/revenue'
 
@@ -38,43 +38,45 @@ export async function GET(req: NextRequest) {
   // Package purchase times are stored in UTC; compare them in UTC too.
   const utc = (d: string) => `${d}T00:00:00Z`
 
-  const [svcRes, bookingsRes, prevBookingsRes, pkgRes, prevPkgRes] = await Promise.all([
-    supabase.from('services').select('id, name, price, gender_target'),
-    fetchAllRows(() =>
-      supabase.from('bookings')
-        .select('id, date, time, status, custom_price, service_id, service_ids, linked_package_id, customer:customers(name)')
-        .gte('date', cur.start).lt('date', cur.end)
-        .order('date').order('time').order('id')
-    ),
-    fetchAllRows<BookingRow & { id: string }>(() =>
-      supabase.from('bookings')
-        .select('id, custom_price, service_id, service_ids')
-        .eq('status', 'completed')
-        .gte('date', prev.start).lt('date', prev.end)
-        .order('id')
-    ),
-    fetchAllRows(() =>
-      supabase.from('customer_packages')
-        .select('id, purchased_at, paid_price, status, package_name, customer:customers(name)')
-        .gte('purchased_at', utc(cur.start)).lt('purchased_at', utc(cur.end))
-        .order('purchased_at').order('id')
-    ),
-    fetchAllRows<{ id: string; paid_price: number }>(() =>
-      supabase.from('customer_packages')
-        .select('id, paid_price')
-        .neq('status', 'cancelled')
-        .gte('purchased_at', utc(prev.start)).lt('purchased_at', utc(prev.end))
-        .order('id')
-    ),
-  ])
-  const err = svcRes.error ?? bookingsRes.error ?? prevBookingsRes.error ?? pkgRes.error ?? prevPkgRes.error
-  if (err) return NextResponse.json({ error: err.message }, { status: 500 })
+  let services: SvcRow[], bookings: MonthBooking[], prevBookings: (BookingRow & { id: string })[]
+  let monthPackages: MonthPackage[], prevPackages: { id: string; paid_price: number }[]
+  try {
+    ;[services, bookings, prevBookings, monthPackages, prevPackages] = await Promise.all([
+      rows<SvcRow>('select id, name, price, gender_target from services'),
+      rows<MonthBooking>(
+        `select b.id, b.date, b.time, b.status, b.custom_price, b.service_id, b.service_ids, b.linked_package_id,
+           ${embed('customers', 'b.customer_id', 'name')} as customer
+         from bookings b
+         where b.date >= $1 and b.date < $2
+         order by b.date, b.time, b.id`,
+        [cur.start, cur.end],
+      ),
+      rows<BookingRow & { id: string }>(
+        `select id, custom_price, service_id, service_ids from bookings
+         where status = 'completed' and date >= $1 and date < $2
+         order by id`,
+        [prev.start, prev.end],
+      ),
+      rows<MonthPackage>(
+        `select cp.id, cp.purchased_at, cp.paid_price, cp.status, cp.package_name,
+           ${embed('customers', 'cp.customer_id', 'name')} as customer
+         from customer_packages cp
+         where cp.purchased_at >= $1::timestamptz and cp.purchased_at < $2::timestamptz
+         order by cp.purchased_at, cp.id`,
+        [utc(cur.start), utc(cur.end)],
+      ),
+      rows<{ id: string; paid_price: number }>(
+        `select id, paid_price from customer_packages
+         where status <> 'cancelled' and purchased_at >= $1::timestamptz and purchased_at < $2::timestamptz
+         order by id`,
+        [utc(prev.start), utc(prev.end)],
+      ),
+    ])
+  } catch (e) {
+    return dbError(e)
+  }
 
-  const svcById = new Map((svcRes.data as SvcRow[]).map(s => [s.id, s]))
-  // Without generated database types the library thinks each joined
-  // customer is a list; it is a single row.
-  const bookings = bookingsRes.data as unknown as MonthBooking[]
-  const monthPackages = pkgRes.data as unknown as MonthPackage[]
+  const svcById = new Map(services.map(s => [s.id, s]))
   const completed = bookings.filter(b => b.status === 'completed')
   const confirmedCount = bookings.filter(b => b.status === 'confirmed').length
   const cancelledCount = bookings.filter(b => b.status === 'cancelled').length
@@ -88,8 +90,8 @@ export async function GET(req: NextRequest) {
   const cancelRate = totalBooked > 0 ? Math.round((cancelledCount / totalBooked) * 100) : 0
 
   const prevRev =
-    prevBookingsRes.data.reduce((sum, b) => sum + bookingTotal(b, svcById), 0) +
-    prevPkgRes.data.reduce((sum, p) => sum + p.paid_price, 0)
+    prevBookings.reduce((sum, b) => sum + bookingTotal(b, svcById), 0) +
+    prevPackages.reduce((sum, p) => sum + p.paid_price, 0)
   const momGrowth = prevRev > 0 ? Math.round(((totalRev - prevRev) / prevRev) * 100) : null
 
   // Services done this month, keyed by id: the men's and women's versions of

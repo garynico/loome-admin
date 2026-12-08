@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { dbError, embed, rows as queryRows, servicesByIds } from '@/lib/db'
 import { pinError } from '@/lib/pin'
 import * as XLSX from 'xlsx'
 
@@ -26,42 +26,42 @@ export async function GET(req: NextRequest) {
   const startDate = `${year}-${mon}-01`
   const endDate = new Date(Number(year), Number(mon), 0).toISOString().split('T')[0]
 
-  // Fetch completed bookings for the month
-  const { data: rawBookings, error: bErr } = await supabase
-    .from('bookings')
-    .select('*, customer:customers(*), service:services(*)')
-    .eq('status', 'completed')
-    .gte('date', startDate)
-    .lte('date', endDate)
-    .order('date')
-    .order('time')
-
-  if (bErr) return NextResponse.json({ error: bErr.message }, { status: 500 })
-
-  // Attach multi-services
-  const allIds = Array.from(new Set((rawBookings ?? []).flatMap((b: Record<string, unknown>) => (b.service_ids as string[] | null) ?? [])))
+  let rawBookings: Record<string, unknown>[]
+  let pkgs: Record<string, unknown>[]
   const serviceMap: Record<string, { id: string; name: string; price: number }> = {}
-  if (allIds.length > 0) {
-    const { data: svcs } = await supabase.from('services').select('*').in('id', allIds)
-    for (const s of svcs ?? []) serviceMap[s.id] = s as { id: string; name: string; price: number }
+  try {
+    // Completed bookings for the month
+    rawBookings = await queryRows(
+      `select b.*,
+         ${embed('customers', 'b.customer_id')} as customer,
+         ${embed('services', 'b.service_id')} as service
+       from bookings b
+       where b.status = 'completed' and b.date >= $1 and b.date <= $2
+       order by b.date, b.time`,
+      [startDate, endDate],
+    )
+
+    // Attach multi-services
+    const allIds = Array.from(new Set(rawBookings.flatMap(b => (b.service_ids as string[] | null) ?? [])))
+    for (const s of await servicesByIds(allIds)) serviceMap[s.id as string] = s as { id: string; name: string; price: number }
+
+    // Non-cancelled package purchases for the month
+    pkgs = await queryRows(
+      `select cp.*, ${embed('customers', 'cp.customer_id')} as customer
+       from customer_packages cp
+       where cp.status <> 'cancelled' and cp.purchased_at >= $1::timestamptz and cp.purchased_at <= $2::timestamptz
+       order by cp.purchased_at`,
+      [startDate, endDate + 'T23:59:59'],
+    )
+  } catch (e) {
+    return dbError(e)
   }
 
-  const bookings = (rawBookings ?? []).map((b: Record<string, unknown>) => {
+  const bookings = rawBookings.map(b => {
     const ids = (b.service_ids as string[] | null) ?? (b.service_id ? [b.service_id as string] : [])
     const services = ids.map(id => serviceMap[id]).filter(Boolean)
     return { ...b, services: services.length ? services : (b.service ? [b.service] : []) }
   })
-
-  // Fetch non-cancelled package purchases for the month
-  const { data: pkgs, error: pErr } = await supabase
-    .from('customer_packages')
-    .select('*, customer:customers(*)')
-    .neq('status', 'cancelled')
-    .gte('purchased_at', startDate)
-    .lte('purchased_at', endDate + 'T23:59:59')
-    .order('purchased_at')
-
-  if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
 
   // Build rows
   const rows: (string | number)[][] = []
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
     ])
   }
 
-  for (const p of pkgs ?? []) {
+  for (const p of pkgs) {
     const pkg = p as Record<string, unknown>
     const customer = pkg.customer as { name: string } | null
     const purchasedAt = (pkg.purchased_at as string).slice(0, 10)

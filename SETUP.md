@@ -1,59 +1,55 @@
-# Loome Admin — Setup Guide
+# Loome Admin — Setup Guide (one per branch)
 
-## 1. Create Supabase Project
+Each branch (Sampit, Bandung, …) runs its own copy of this app: its own Neon
+database and its own Vercel project, all from this same code.
 
-1. Go to https://supabase.com and create a free account
-2. Create a new project (pick any name, e.g. "loome-admin")
-3. Go to **SQL Editor** and run the contents of `supabase-schema.sql`
-4. Go to **Project Settings → API** and copy:
-   - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
-   - **anon / public key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - **service_role key** → `SUPABASE_SERVICE_ROLE_KEY`
+## 1. Create the Neon database
 
-## 2. Create .env.local
+1. Sign in at https://console.neon.tech (free plan: up to 100 projects).
+2. Create a project for the branch, e.g. `loome-bandung`:
+   - Region: **AWS Asia Pacific 1 (Singapore)**
+   - Postgres version: **17**
 
-Copy `.env.local.example` to `.env.local` and fill in the values:
+   Or with the Neon CLI:
+   ```
+   neon projects create --name loome-bandung --region-id aws-ap-southeast-1 --pg-version 17 --cu 0.25
+   ```
+3. Fix the compute size at **0.25 CU** (min 0.25, max 0.25). The CLI command above
+   already does this; in the console it's under **Branches → main → Compute → Edit**.
+   The free plan gives 100 compute-hours per project per month; at 0.25 CU the
+   database could stay awake 13 hours every day and still fit.
+4. Create the tables: open the **SQL Editor** in the Neon console, paste the
+   contents of `db/schema.sql` and run it.
+5. Click **Connect**, keep **Connection pooling** on, and copy the connection
+   string. That is `DATABASE_URL`.
 
-```
-NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...
-AUTH_SECRET=loome-admin-secret-change-this-to-something-long-and-random
-```
+Never point an uptime monitor or "keep-alive" pinger at the app: it would keep
+the database awake around the clock and use up the free hours.
 
-## 3. Deploy to Vercel (no GitHub)
+## 2. Settings
 
-Install Vercel CLI if not already installed:
-```
-npm i -g vercel
-```
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | Neon pooled connection string (step 1.5) |
+| `AUTH_SECRET` | Long random text (32+ characters), different per branch |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | The branch's login |
+| `DASHBOARD_PIN` | PIN for Ringkasan and the revenue export |
+| `NEXT_PUBLIC_BRANCH_NAME` | Branch name shown in the app, e.g. `Bandung` |
+| `NEXT_PUBLIC_MAPS_LINK` | Google Maps link sent in WhatsApp messages |
 
-From the `loome-admin` folder:
-```
-vercel
-```
+For running on your computer, copy `.env.local.example` to `.env.local` and fill
+these in. `.env.local` is never committed.
 
-Follow the prompts:
-- Set up and deploy: **Y**
-- Link to existing project: **N**
-- Project name: **loome-admin**
-- In which directory is your code: **./** (current)
-- Want to override settings: **N**
+## 3. Deploy to Vercel
 
-After first deploy, set the environment variables in Vercel:
-```
-vercel env add NEXT_PUBLIC_SUPABASE_URL
-vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY
-vercel env add SUPABASE_SERVICE_ROLE_KEY
-vercel env add AUTH_SECRET
-```
+1. In Vercel, **Add New → Project** and import this repository (one Vercel
+   project per branch).
+2. Before the first deploy, add every variable from step 2 under
+   **Settings → Environment Variables** (Production).
+3. Deploy. `vercel.json` already runs the server in Singapore (`sin1`), next to
+   the database.
 
-Then redeploy for production:
-```
-vercel --prod
-```
+## Backups
 
-## Login Credentials
-
-- **Username**: loome
-- **Password**: hairremoval
+Neon's free plan can restore the database to any moment in the last 6 hours.
+For anything older, take a copy with `pg_dump`.
