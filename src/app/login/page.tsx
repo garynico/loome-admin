@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
+import BranchTag from '@/components/BranchTag'
 
 export default function LoginPage() {
   const [username, setUsername] = useState('')
@@ -41,9 +42,10 @@ export default function LoginPage() {
           alt="Loome Laser Hair Removal"
           width={900}
           height={292}
-          className="h-12 w-auto mb-10"
+          className="h-12 w-auto"
           priority
         />
+        <BranchTag className="mt-3 mb-9" />
 
         <h1 className="text-[28px] font-extrabold tracking-tight leading-none text-zinc-900">
           Selamat datang

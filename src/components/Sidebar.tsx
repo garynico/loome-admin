@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { NAV_ITEMS, navKeyFor, LogoutIcon, PlusIcon } from './icons'
+import BranchTag from './BranchTag'
 
 // Tablet navigation: a slim icon rail on portrait tablets (md), a full
 // sidebar with labels on landscape tablets and wider screens (lg).
@@ -23,6 +24,10 @@ export default function Sidebar() {
         <Image src="/icon.png" alt="Loome" width={44} height={44} className="lg:hidden rounded-xl" />
         <Image src="/brand/logo-black.png" alt="Loome Laser Hair Removal" width={150} height={49} className="hidden lg:block h-9 w-auto" priority />
       </Link>
+      <div className="mt-3 flex justify-center lg:justify-start lg:px-2">
+        <span className="lg:hidden"><BranchTag compact /></span>
+        <span className="hidden lg:block"><BranchTag /></span>
+      </div>
 
       <Link
         href="/bookings/new"

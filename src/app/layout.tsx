@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans } from 'next/font/google'
 import AppFrame from '@/components/AppFrame'
+import { BRANCH_NAME } from '@/lib/branch'
 import './globals.css'
 
 const font = Plus_Jakarta_Sans({
@@ -10,7 +11,7 @@ const font = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'Loome Admin',
+  title: `Loome Admin · ${BRANCH_NAME}`,
   description: 'Loome Laser Hair Removal — Admin Panel',
 }
 

@@ -7,6 +7,7 @@ import { id } from 'date-fns/locale'
 import type { BookingWithRelations, CustomerPackage } from '@/types'
 import BottomNav from '@/components/BottomNav'
 import { BackIcon } from '@/components/icons'
+import BranchTag from '@/components/BranchTag'
 import Image from 'next/image'
 
 const CORRECT_PIN = '020422'
@@ -144,17 +145,20 @@ export default function DashboardPage() {
     const outstanding = bookings.filter(b => b.dp_amount > 0 && b.status !== 'completed' && b.status !== 'cancelled')
     const outstandingTotal = outstanding.reduce((sum, b) => sum + (bookingTotal(b) - b.dp_amount), 0)
 
-    // Service breakdown
-    const svcMap: Record<string, { name: string; count: number; revenue: number }> = {}
+    // Service breakdown — keyed by service id, because the men's and women's
+    // versions of a service share the same name ("Underarms" ×2).
+    const svcMap: Record<string, { id: string; name: string; gender: string; count: number; revenue: number }> = {}
     for (const b of completed) {
       const svcList = b.services?.length ? b.services : b.service ? [b.service] : []
       for (const s of svcList) {
-        if (!svcMap[s.id]) svcMap[s.id] = { name: s.name, count: 0, revenue: 0 }
+        if (!svcMap[s.id]) svcMap[s.id] = { id: s.id, name: s.name, gender: s.gender_target, count: 0, revenue: 0 }
         svcMap[s.id].count++
         svcMap[s.id].revenue += s.price
       }
     }
-    const svcBreakdown = Object.values(svcMap).sort((a, b) => b.count - a.count)
+    const svcAll = Object.values(svcMap).sort((a, b) => b.count - a.count || b.revenue - a.revenue)
+    const svcBreakdown = svcAll.slice(0, 10)
+    const svcTotal = svcAll.length
     const maxSvcCount = Math.max(...svcBreakdown.map(s => s.count), 1)
 
     return {
@@ -165,7 +169,7 @@ export default function DashboardPage() {
       cancelRate,
       pkgCount: monthPkgs.length,
       outstanding, outstandingTotal,
-      svcBreakdown, maxSvcCount,
+      svcBreakdown, svcTotal, maxSvcCount,
       momGrowth, prevRev,
     }
   }, [bookings, pkgPurchases, selectedMonth])
@@ -272,7 +276,10 @@ export default function DashboardPage() {
     <div className="flex flex-col h-[100dvh] bg-zinc-50">
       <header className="flex-shrink-0 px-5 md:px-8 pt-5 md:pt-8 pb-3">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="page-title">Ringkasan</h1>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="page-title">Ringkasan</h1>
+            <BranchTag />
+          </div>
           <div className="flex items-center gap-1.5">
             <a
               href={`/api/export/revenue?month=${selectedMonth}`}
@@ -455,32 +462,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Service breakdown */}
-          {metrics.svcBreakdown.length > 0 && (
-            <div className={`${card} p-4 md:p-5`}>
-              <p className="text-[14px] font-bold text-zinc-900 mb-3.5">Per layanan</p>
-              <div className="space-y-3.5">
-                {metrics.svcBreakdown.map((s, i) => {
-                  const barWidth = Math.round((s.count / metrics.maxSvcCount) * 100)
-                  const color = svcColors[Math.min(i, svcColors.length - 1)]
-                  return (
-                    <div key={s.name}>
-                      <div className="flex justify-between items-center mb-1.5 gap-3">
-                        <span className="text-[13.5px] font-semibold text-zinc-800 truncate">{s.name}</span>
-                        <div className="text-right flex-shrink-0 tnum">
-                          <span className="text-[12px] font-bold text-zinc-700">{s.count}x</span>
-                          <span className="text-[12px] text-zinc-400 ml-2">{formatShort(s.revenue)}</span>
-                        </div>
-                      </div>
-                      <div className="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all" style={{ width: `${barWidth}%`, background: color }} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
           </div>
 
           {/* Combined transaction list */}
@@ -520,6 +501,45 @@ export default function DashboardPage() {
                   }
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Top 10 services */}
+          {metrics.svcBreakdown.length > 0 && (
+            <div className={`${card} p-4 md:p-5 md:col-span-2`}>
+              <div className="flex items-baseline justify-between mb-3.5">
+                <p className="text-[14px] font-bold text-zinc-900">Top {metrics.svcBreakdown.length} layanan</p>
+                <span className="text-[11.5px] text-zinc-400 tnum">dari {metrics.svcTotal} layanan</span>
+              </div>
+              <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-3.5">
+                {metrics.svcBreakdown.map((s, i) => {
+                  const barWidth = Math.round((s.count / metrics.maxSvcCount) * 100)
+                  const color = svcColors[Math.min(i, svcColors.length - 1)]
+                  const genderLabel = s.gender === 'male' ? 'Pria' : s.gender === 'female' ? 'Wanita' : null
+                  return (
+                    <div key={s.id}>
+                      <div className="flex justify-between items-center mb-1.5 gap-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-5 flex-shrink-0 text-[12px] font-bold text-zinc-400 tnum">{i + 1}</span>
+                          <span className="text-[13.5px] font-semibold text-zinc-800 truncate">{s.name}</span>
+                          {genderLabel && (
+                            <span className={`flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${s.gender === 'male' ? 'bg-sky-50 text-sky-600' : 'bg-rose-50 text-rose-500'}`}>
+                              {genderLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-right flex-shrink-0 tnum">
+                          <span className="text-[12px] font-bold text-zinc-700">{s.count}x</span>
+                          <span className="text-[12px] text-zinc-400 ml-2">{formatShort(s.revenue)}</span>
+                        </div>
+                      </div>
+                      <div className="ml-7 h-2 bg-zinc-100 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full transition-all" style={{ width: `${barWidth}%`, background: color }} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
 
