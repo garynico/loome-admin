@@ -275,3 +275,13 @@ ALTER TABLE ONLY public.packages
 
 -- Same clock as the original database: times are stored and shown in UTC.
 DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET timezone TO %L', current_database(), 'UTC'); END $$;
+
+-- Added 2026-12-09 (db/migrations/2026-12-09_customer_followups.sql):
+-- WhatsApp follow-ups sent from Pelanggan → Perlu Follow Up, one row per tap.
+create table if not exists public.customer_followups (
+    id uuid default gen_random_uuid() not null primary key,
+    customer_id uuid not null references public.customers(id) on delete cascade,
+    created_at timestamp with time zone default now() not null
+);
+create index if not exists idx_customer_followups_customer_id
+    on public.customer_followups using btree (customer_id, created_at);

@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
 
   try {
     if (followup === 'true') {
-      const [customers, bookings, services] = await Promise.all([
+      const [customers, bookings, services, packagesLeft, followups] = await Promise.all([
         rows<Customer>('select * from customers where is_deleted = false order by name, id'),
         rows<LastBooking>(
           `select customer_id, date, service_ids, service_id, custom_price from bookings
@@ -20,9 +20,25 @@ export async function GET(req: NextRequest) {
            order by date desc, id`,
         ),
         rows<{ id: string; name: string; price: number }>('select id, name, price from services'),
+        rows<{ customer_id: string; sessions_left: number }>(
+          `select customer_id, sum(sessions_total - sessions_used)::int as sessions_left
+           from customer_packages
+           where status = 'active' and sessions_total > sessions_used
+           group by customer_id`,
+        ),
+        rows<{ customer_id: string; created_at: string }>(
+          'select customer_id, created_at from customer_followups order by created_at',
+        ),
       ])
 
       const serviceMap = new Map(services.map(s => [s.id, { name: s.name, price: s.price }]))
+      const sessionsLeft = new Map(packagesLeft.map(p => [p.customer_id, p.sessions_left]))
+      const followupsByCustomer = new Map<string, string[]>()
+      for (const f of followups) {
+        const list = followupsByCustomer.get(f.customer_id) ?? []
+        list.push(f.created_at)
+        followupsByCustomer.set(f.customer_id, list)
+      }
 
       // Last non-cancelled booking per customer
       const lastBooking = new Map<string, LastBooking>()
@@ -44,14 +60,22 @@ export async function GET(req: NextRequest) {
           const ids = lb.service_ids?.length ? lb.service_ids : lb.service_id ? [lb.service_id] : []
           const svcs = ids.map(id => serviceMap.get(id)).filter(Boolean) as { name: string; price: number }[]
           const price = lb.custom_price ?? svcs.reduce((s, x) => s + x.price, 0)
+          // only the WhatsApps sent after the last visit count
+          const sent = (followupsByCustomer.get(c.id) ?? []).filter(t => t.slice(0, 10) > lb.date)
           return {
             ...c,
             last_booking_date: lb.date,
             last_service: svcs.map(s => s.name).join(', ') || null,
             last_price: price || null,
+            sessions_left: sessionsLeft.get(c.id) ?? 0,
+            followup_count: sent.length,
+            last_followup_at: sent.length ? sent[sent.length - 1] : null,
           }
         })
-        .sort((a, b) => a.last_booking_date.localeCompare(b.last_booking_date))
+        // not contacted yet first, then the longest gone
+        .sort((a, b) =>
+          Number(a.followup_count > 0) - Number(b.followup_count > 0) ||
+          a.last_booking_date.localeCompare(b.last_booking_date))
 
       return NextResponse.json(result)
     }
