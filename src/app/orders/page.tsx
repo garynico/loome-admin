@@ -334,7 +334,8 @@ export default function OrdersPage() {
     upcoming: counts?.upcoming ?? allBookings.filter(b => b.status === 'confirmed' && !!b.date && b.date >= todayStr).length,
     unscheduled: counts?.unscheduled ?? allBookings.filter(b => !b.date && b.status !== 'cancelled').length,
     completed: counts?.completed ?? allBookings.filter(b => b.status === 'completed').length,
-    cancelled: counts?.cancelled ?? allBookings.filter(b => b.status === 'cancelled').length,
+    // Batal lists only the cancelled bookings already loaded, so it counts those
+    cancelled: allBookings.filter(b => b.status === 'cancelled').length,
     packages: allPurchases.length,
   }
 
@@ -647,7 +648,7 @@ export default function OrdersPage() {
         ) : filtered.length === 0 ? (
           <>
             {emptyState('M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01', 'Belum ada pesanan')}
-            {(tab === 'all' || tab === 'completed' || tab === 'cancelled') && loadOlderButton}
+            {(tab === 'all' || tab === 'completed') && loadOlderButton}
           </>
         ) : (
           <div>
@@ -750,7 +751,7 @@ export default function OrdersPage() {
               </div>
             ))}
 
-            {(tab === 'completed' || tab === 'cancelled') && loadOlderButton}
+            {tab === 'completed' && loadOlderButton}
 
             {/* Belum Diproses — past confirmed bookings needing action */}
             {tab === 'all' && unprocessedGrouped.length > 0 && (

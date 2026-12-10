@@ -7,15 +7,17 @@ import { id } from 'date-fns/locale'
 import type { Customer, Service, CustomerPackage, Package } from '@/types'
 import TimePicker from '@/components/TimePicker'
 import { LOCATION_LINES } from '@/lib/branch'
+import { coveredServiceIds as coveredBy, uncoveredAnyPackages } from '@/lib/packages'
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
 }
 
 function formatPriceInput(val: string) {
-  const n = Number(val.replace(/\D/g, ''))
-  if (!n) return ''
-  return new Intl.NumberFormat('id-ID').format(n)
+  const digits = val.replace(/\D/g, '')
+  if (!digits) return ''
+  // "0" is a real price (a free visit), so it must stay visible
+  return new Intl.NumberFormat('id-ID').format(Number(digits))
 }
 
 function NewBookingForm() {
@@ -93,7 +95,9 @@ function NewBookingForm() {
 
   const selectedServices = services.filter(s => serviceIds.includes(s.id))
   const activePackages = customerPackages.filter(cp => usePackageIds.includes(cp.id))
-  const coveredServiceIds = new Set(activePackages.map(cp => cp.service_id).filter((x): x is string => !!x))
+  // A package for one service covers it; a "Semua layanan" package covers one picked service
+  const coveredServiceIds = coveredBy(serviceIds, activePackages)
+  const packagesWithoutService = uncoveredAnyPackages(serviceIds, activePackages)
   const calculatedTotal = selectedServices.reduce((sum, s) => sum + (coveredServiceIds.has(s.id) ? 0 : s.price), 0)
 
   // When packages are selected, filter by their gender (if they agree on one); otherwise filter by customer gender
@@ -247,7 +251,8 @@ function NewBookingForm() {
     setCustomPriceRaw(String(calculatedTotal))
   }
 
-  const finalPrice = priceEditing && Number(customPriceRaw) > 0 ? Number(customPriceRaw) : null
+  // A price of 0 is allowed (free visit); only an empty field falls back to the normal price
+  const finalPrice = priceEditing && customPriceRaw.trim() !== '' ? Number(customPriceRaw) : null
   const displayTotal = finalPrice ?? calculatedTotal
 
   // Every package bought in this session is a line item on the same order
@@ -554,6 +559,11 @@ function NewBookingForm() {
                 </span>
               )}
             </div>
+            {packagesWithoutService > 0 && (
+              <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-700">
+                Pilih {packagesWithoutService} layanan untuk paket &quot;Semua layanan&quot; (1 paket = 1 layanan).
+              </p>
+            )}
             {relevantServices.length > SERVICES_PREVIEW && (
               <div className="relative mb-2">
                 <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -846,7 +856,11 @@ function NewBookingForm() {
             disabled={loading || !customerId || (serviceIds.length === 0 && newlyBoughtPackageIds.length === 0)}
             className="w-full h-12 rounded-2xl bg-zinc-900 text-white font-semibold text-[15px] md:hover:bg-zinc-800 disabled:opacity-40 active:opacity-80"
           >
-            {loading ? 'Menyimpan...' : serviceIds.length === 0 ? 'Selesaikan Pembelian Paket' : 'Simpan Janji'}
+            {loading
+              ? 'Menyimpan...'
+              : serviceIds.length > 0
+                ? 'Simpan Janji'
+                : newlyBoughtPackageIds.length > 0 ? 'Selesaikan Pembelian Paket' : 'Pilih layanan dulu'}
           </button>
 
           <div style={{ height: 24 }} />

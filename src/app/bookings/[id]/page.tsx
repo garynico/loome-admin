@@ -8,7 +8,7 @@ import type { BookingWithRelations, Service, CustomerPackage } from '@/types'
 import TimePicker from '@/components/TimePicker'
 import Nota from '@/components/Nota'
 import { shareNota, notaCaption } from '@/lib/shareNota'
-import { bookingPackageIds } from '@/lib/packages'
+import { bookingPackageIds, coveredServiceIds, uncoveredAnyPackages } from '@/lib/packages'
 import { LOCATION_LINES } from '@/lib/branch'
 
 function formatPrice(price: number) {
@@ -129,12 +129,9 @@ export default function BookingDetailPage() {
     setShowEditServices(true)
   }
 
-  const editCoveredServiceIds = new Set(
-    editPackages
-      .filter(cp => editUsePackageIds.includes(cp.id))
-      .map(cp => cp.service_id)
-      .filter((x): x is string => !!x)
-  )
+  const editChosenPackages = editPackages.filter(cp => editUsePackageIds.includes(cp.id))
+  const editCoveredServiceIds = coveredServiceIds(editServiceIds, editChosenPackages)
+  const editPackagesWithoutService = uncoveredAnyPackages(editServiceIds, editChosenPackages)
   const editTotal = allServices
     .filter(s => editServiceIds.includes(s.id))
     .reduce((sum, s) => sum + (editCoveredServiceIds.has(s.id) ? 0 : s.price), 0)
@@ -680,6 +677,11 @@ export default function BookingDetailPage() {
                   </div>
                   <div className="h-px bg-zinc-100 mt-3" />
                 </div>
+              )}
+              {editPackagesWithoutService > 0 && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-700">
+                  Pilih {editPackagesWithoutService} layanan untuk paket &quot;Semua layanan&quot; (1 paket = 1 layanan).
+                </p>
               )}
               <div className="space-y-2">
               {allServices.filter(s => {
