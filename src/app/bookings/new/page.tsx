@@ -112,11 +112,20 @@ function NewBookingForm() {
   const searchedServices = isSearching
     ? relevantServices.filter(s => s.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()))
     : relevantServices
-  // Always include already-selected services even if filtered out; skip the preview cap while searching
-  const visibleServices = isSearching || servicesExpanded
+  // Skip the preview cap while searching or expanded
+  const previewServices = isSearching || servicesExpanded
     ? searchedServices
     : searchedServices.slice(0, SERVICES_PREVIEW)
+  // Services already picked (e.g. the one a package adds) stay on screen even
+  // when they sit past the preview cap or are filtered out by gender, so they
+  // can always be seen and unticked. Not while searching, which shows matches only.
+  const pinnedServices = isSearching
+    ? []
+    : services.filter(s => serviceIds.includes(s.id) && !previewServices.some(p => p.id === s.id))
+  const visibleServices = [...pinnedServices, ...previewServices]
   const hiddenCount = isSearching ? 0 : searchedServices.length - SERVICES_PREVIEW
+  // The "+N layanan lainnya" count leaves out the pinned ones now shown above
+  const moreCount = hiddenCount - pinnedServices.filter(p => searchedServices.some(x => x.id === p.id)).length
 
   useEffect(() => {
     fetch('/api/services').then(r => r.json()).then(setServices)
@@ -636,7 +645,7 @@ function NewBookingForm() {
                 <p className="text-sm text-zinc-400 text-center py-4">Tidak ada layanan "{serviceSearch}"</p>
               )}
             </div>
-            {hiddenCount > 0 && (
+            {hiddenCount > 0 && (servicesExpanded || moreCount > 0) && (
               <button
                 type="button"
                 onClick={() => setServicesExpanded(v => !v)}
@@ -645,7 +654,7 @@ function NewBookingForm() {
                 {servicesExpanded ? (
                   <>Sembunyikan <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg></>
                 ) : (
-                  <>+{hiddenCount} layanan lainnya <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg></>
+                  <>+{moreCount} layanan lainnya <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg></>
                 )}
               </button>
             )}
