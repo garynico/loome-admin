@@ -14,9 +14,14 @@ export async function GET(req: NextRequest) {
     if (customerId) { params.push(customerId); where.push(`cp.customer_id = $${params.length}`) }
     if (status) { params.push(status); where.push(`cp.status = $${params.length}`) }
 
+    // A purchase copies the package's service when it is bought. A package that
+    // was given its service afterwards leaves older purchases blank, so fall
+    // back to the package's own service.
+    const serviceOf = 'coalesce(cp.service_id, (select pk.service_id from packages pk where pk.id = cp.package_id))'
+
     const data = await rows(
       `select cp.*,
-         ${embed('services', 'cp.service_id')} as service,
+         ${embed('services', serviceOf)} as service,
          ${embed('customers', 'cp.customer_id')} as customer,
          ${embed('packages', 'cp.package_id', 'gender_target')} as package
        from customer_packages cp
@@ -46,6 +51,7 @@ export async function GET(req: NextRequest) {
 
     const enriched = data.map(cp => ({
       ...cp,
+      service_id: cp.service_id ?? (cp.service as { id: string } | null)?.id ?? null,
       last_booking_date: lastUsedMap[cp.id as string] ?? null,
     }))
     return NextResponse.json(enriched)

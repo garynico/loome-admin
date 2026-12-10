@@ -6,9 +6,13 @@ import { change, db, dbError, embed, notFound, row, setClause } from '@/lib/db'
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const body = await req.json()
   const { name, service_id, sessions, price, is_active, gender_target } = body
+  // A package covers exactly one service, so it can't be cleared
+  if (service_id !== undefined && !service_id) {
+    return NextResponse.json({ error: 'Pilih satu layanan yang dicakup paket ini' }, { status: 400 })
+  }
   const updates: Record<string, unknown> = {}
   if (name !== undefined) updates.name = name.trim()
-  if (service_id !== undefined) updates.service_id = service_id || null
+  if (service_id !== undefined) updates.service_id = service_id
   if (sessions !== undefined) updates.sessions = Number(sessions)
   if (price !== undefined) updates.price = Number(price)
   if (is_active !== undefined) updates.is_active = is_active

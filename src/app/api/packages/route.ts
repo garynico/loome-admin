@@ -20,12 +20,16 @@ export async function POST(req: NextRequest) {
   if (!name?.trim() || !sessions || !price) {
     return NextResponse.json({ error: 'Name, sessions and price are required' }, { status: 400 })
   }
+  // A package covers exactly one service
+  if (!service_id) {
+    return NextResponse.json({ error: 'Pilih satu layanan yang dicakup paket ini' }, { status: 400 })
+  }
   try {
     const data = await change(
       `insert into packages (name, service_id, sessions, price, gender_target)
        values ($1, $2, $3, $4, $5) returning *`,
       `select w.*, ${embed('services', 'w.service_id')} as service from w`,
-      [name.trim(), service_id || null, Number(sessions), Number(price), gender_target || 'all'],
+      [name.trim(), service_id, Number(sessions), Number(price), gender_target || 'all'],
     )
     return NextResponse.json(data, { status: 201 })
   } catch (e) {

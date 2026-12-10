@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import type { Service, Package } from '@/types'
+import ServicePicker from '@/components/ServicePicker'
 
 function formatPrice(price: number) {
   if (!price) return ''
@@ -53,12 +54,16 @@ export default function EditPackagePage() {
       setError('Nama, jumlah sesi, dan harga wajib diisi')
       return
     }
+    if (!serviceId) {
+      setError('Pilih satu layanan yang dicakup paket ini')
+      return
+    }
     setSaving(true)
     setError('')
     const res = await fetch(`/api/packages/${packageId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name.trim(), service_id: serviceId || null, sessions: sess, price, gender_target: genderTarget }),
+      body: JSON.stringify({ name: name.trim(), service_id: serviceId, sessions: sess, price, gender_target: genderTarget }),
     })
     if (res.ok) {
       router.push('/services?tab=packages')
@@ -124,18 +129,11 @@ export default function EditPackagePage() {
 
         <div>
           <label className="block text-[13px] font-semibold text-zinc-700 mb-1.5">Layanan yang Dicakup</label>
-          <select
+          <ServicePicker
+            services={services.filter(s => genderTarget === 'all' || s.gender_target === 'all' || s.gender_target === genderTarget || s.id === serviceId)}
             value={serviceId}
-            onChange={e => setServiceId(e.target.value)}
-            className="field"
-          >
-            <option value="">— Pilih layanan (opsional) —</option>
-            {services
-              .filter(s => genderTarget === 'all' || s.gender_target === 'all' || s.gender_target === genderTarget)
-              .map(s => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-          </select>
+            onChange={setServiceId}
+          />
         </div>
 
         <div>
