@@ -15,6 +15,18 @@ function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
 }
 
+function formatPriceInput(val: string) {
+  const digits = val.replace(/\D/g, '')
+  if (!digits) return ''
+  return new Intl.NumberFormat('id-ID').format(Number(digits))
+}
+
+// Which services and packages a booking uses, order-independent. Edit Layanan
+// compares it before and after to tell whether the price needs recalculating.
+function selectionKey(serviceIds: string[], packageIds: string[]) {
+  return `${[...serviceIds].sort().join(',')}|${[...packageIds].sort().join(',')}`
+}
+
 const statusLabels: Record<string, string> = {
   confirmed: 'Konfirmasi',
   completed: 'Selesai',
@@ -49,6 +61,11 @@ export default function BookingDetailPage() {
   const [editPackages, setEditPackages] = useState<CustomerPackage[]>([])
   const [editUsePackageIds, setEditUsePackageIds] = useState<string[]>([])
   const [savingServices, setSavingServices] = useState(false)
+  const [editError, setEditError] = useState('')
+  // The booking's selection when Edit Layanan opened, and a typed-in price
+  const [editSelectionAtOpen, setEditSelectionAtOpen] = useState('')
+  const [editPriceEditing, setEditPriceEditing] = useState(false)
+  const [editPriceRaw, setEditPriceRaw] = useState('')
 
   useEffect(() => {
     fetch(`/api/bookings/${bookingId}`)
@@ -116,6 +133,9 @@ export default function BookingDetailPage() {
     const currentPkgIds = bookingPackageIds(booking)
     setEditServiceIds(current)
     setEditUsePackageIds(currentPkgIds)
+    setEditSelectionAtOpen(selectionKey(current, currentPkgIds))
+    setEditPriceEditing(false)
+    setEditError('')
     const [svcRes, custPkgRes] = await Promise.all([
       allServices.length === 0 ? fetch('/api/services') : Promise.resolve(null),
       fetch(`/api/customer-packages?customer_id=${booking.customer_id}`),
@@ -135,8 +155,14 @@ export default function BookingDetailPage() {
   const editTotal = allServices
     .filter(s => editServiceIds.includes(s.id))
     .reduce((sum, s) => sum + (editCoveredServiceIds.has(s.id) ? 0 : s.price), 0)
+  // Same services and packages as when the sheet opened: keep the booking's own
+  // price (a discount, or Rp 0) instead of recalculating it from list prices.
+  const editKeepsPrice = booking?.custom_price != null && selectionKey(editServiceIds, editUsePackageIds) === editSelectionAtOpen
+  const editNormalTotal = editKeepsPrice ? booking!.custom_price! : editTotal
+  const editFinalTotal = editPriceEditing && editPriceRaw.trim() !== '' ? Number(editPriceRaw) : editNormalTotal
 
   function toggleEditPackage(cp: CustomerPackage) {
+    setEditPriceEditing(false)
     if (editUsePackageIds.includes(cp.id)) {
       setEditUsePackageIds(prev => prev.filter(pid => pid !== cp.id))
       return
@@ -152,6 +178,7 @@ export default function BookingDetailPage() {
   }
 
   function toggleEditService(serviceId: string) {
+    setEditPriceEditing(false)
     if (editServiceIds.includes(serviceId)) {
       setEditServiceIds(prev => prev.filter(x => x !== serviceId))
       // drop any package that was covering the removed service
@@ -165,12 +192,19 @@ export default function BookingDetailPage() {
   async function saveEditServices() {
     if (editServiceIds.length === 0) return
     setSavingServices(true)
+    setEditError('')
     const res = await fetch(`/api/bookings/${bookingId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ service_ids: editServiceIds, custom_price: editTotal, customer_package_ids: editUsePackageIds }),
-    })
-    if (res.ok) { setBooking(await res.json()); setShowEditServices(false) }
+      body: JSON.stringify({ service_ids: editServiceIds, custom_price: editFinalTotal, customer_package_ids: editUsePackageIds }),
+    }).catch(() => null)
+    if (res?.ok) {
+      setBooking(await res.json())
+      setShowEditServices(false)
+    } else {
+      const data = res ? await res.json().catch(() => null) : null
+      setEditError(data?.error ?? 'Gagal menyimpan. Coba lagi.')
+    }
     setSavingServices(false)
   }
 
@@ -713,13 +747,49 @@ export default function BookingDetailPage() {
               </div>
             </div>
             {editServiceIds.length > 0 && (
-              <div className="flex justify-between items-center px-1 mb-3">
-                <span className="text-sm text-zinc-500">Total baru</span>
-                <span className="text-[16px] font-extrabold text-zinc-900 tnum">
-                  {formatPrice(editTotal)}
-                </span>
+              <div className="px-1 mb-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-zinc-500">
+                    Total baru{!editPriceEditing && editFinalTotal !== editTotal ? ' (diedit)' : ''}
+                  </span>
+                  {!editPriceEditing ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[16px] font-extrabold text-zinc-900 tnum">{formatPrice(editFinalTotal)}</span>
+                      <button
+                        type="button"
+                        onClick={() => { setEditPriceRaw(String(editFinalTotal)); setEditPriceEditing(true) }}
+                        className="text-xs text-zinc-400 underline active:text-zinc-600"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-zinc-500">Rp</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={formatPriceInput(editPriceRaw)}
+                        onChange={e => setEditPriceRaw(e.target.value.replace(/\D/g, ''))}
+                        className="w-32 text-right px-2.5 py-1.5 rounded-xl border border-accent-line text-base font-bold text-zinc-900 bg-white focus:outline-none focus:ring-4 focus:ring-accent tnum"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setEditPriceEditing(false)}
+                        className="text-xs text-zinc-400 underline active:text-zinc-600"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {editPriceEditing && editFinalTotal !== editTotal && (
+                  <p className="text-xs text-zinc-400 mt-1 text-right">Harga normal: {formatPrice(editTotal)}</p>
+                )}
               </div>
             )}
+            {editError && <p className="px-1 mb-3 text-sm text-red-500">{editError}</p>}
             <button
               onClick={saveEditServices}
               disabled={savingServices || editServiceIds.length === 0}
