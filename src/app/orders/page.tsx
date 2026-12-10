@@ -683,7 +683,7 @@ export default function OrdersPage() {
                             const total = booking.custom_price ?? (svcList.length ? svcList.reduce((s, x) => s + x.price, 0) : null)
                             const linkedPkg = booking.linked_package
                             if (!total && !linkedPkg) return null
-                            const remaining = booking.dp_amount > 0 ? (total ?? 0) - booking.dp_amount : 0
+                            const remaining = booking.dp_amount > 0 ? Math.max((total ?? 0) - booking.dp_amount, 0) : 0
                             return (
                               <>
                                 {linkedPkg && (

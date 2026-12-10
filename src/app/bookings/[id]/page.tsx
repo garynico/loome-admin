@@ -73,6 +73,28 @@ export default function BookingDetailPage() {
       .then(data => { setBooking(data); setLoading(false) })
   }, [bookingId])
 
+  // The packages this booking used, so a service they pay for reads as free
+  // (and the booking isn't flagged "diedit" just because its total is Rp 0).
+  const bookingCustomerId = booking?.customer_id
+  const bookingPkgKey = booking ? bookingPackageIds(booking).join(',') : ''
+  const [pkgsReady, setPkgsReady] = useState(false)
+  useEffect(() => {
+    if (!bookingCustomerId) return
+    const ids = bookingPkgKey ? bookingPkgKey.split(',') : []
+    if (ids.length === 0) { setNotaPkgs([]); setPkgsReady(true); return }
+    setPkgsReady(false)
+    let stale = false
+    fetch(`/api/customer-packages?customer_id=${bookingCustomerId}`)
+      .then(r => r.ok ? r.json() : [])
+      .then((pkgs: CustomerPackage[]) => {
+        if (stale) return
+        setNotaPkgs(pkgs.filter(cp => ids.includes(cp.id)))
+        setPkgsReady(true)
+      })
+      .catch(() => { if (!stale) setPkgsReady(true) })
+    return () => { stale = true }
+  }, [bookingCustomerId, bookingPkgKey])
+
   async function updateStatus(status: string) {
     setUpdating(true)
     const res = await fetch(`/api/bookings/${bookingId}`, {
@@ -277,6 +299,8 @@ export default function BookingDetailPage() {
 
   const sc = statusColors[booking.status]
   const usedPackageCount = bookingPackageIds(booking).length
+  const detailServices = booking.services?.length ? booking.services : booking.service ? [booking.service] : []
+  const coveredNow = pkgsReady ? coveredServiceIds(detailServices.map(s => s.id), notaPkgs) : new Set<string>()
 
   return (
     <div className="flex flex-col h-[100dvh] bg-white">
@@ -347,19 +371,24 @@ export default function BookingDetailPage() {
                     <button onClick={openEditServices} className="h-7 px-3 rounded-full bg-white border border-zinc-200 text-[12px] text-zinc-700 font-semibold active:bg-zinc-100">Edit</button>
                   )}
                 </div>
-                {(booking.services?.length ? booking.services : booking.service ? [booking.service] : []).map(s => (
+                {detailServices.map(s => (
                   <div key={s.id} className="flex justify-between items-center">
                     <p className="text-[14px] font-semibold text-zinc-900">{s.name}</p>
-                    <p className="text-[12.5px] text-zinc-500 tnum">{formatPrice(s.price)}</p>
+                    {coveredNow.has(s.id) ? (
+                      <span className="text-[11px] font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">GRATIS</span>
+                    ) : (
+                      <p className="text-[12.5px] text-zinc-500 tnum">{formatPrice(s.price)}</p>
+                    )}
                   </div>
                 ))}
-                {!booking.services?.length && !booking.service && <p className="text-sm text-zinc-400">—</p>}
+                {detailServices.length === 0 && <p className="text-sm text-zinc-400">—</p>}
                 {(() => {
-                  const svcList = booking.services?.length ? booking.services : booking.service ? [booking.service] : []
-                  const calcTotal = svcList.reduce((s, x) => s + x.price, 0)
-                  const total = booking.custom_price ?? calcTotal
+                  const svcList = detailServices
+                  // What the services cost once the booking's packages have paid for theirs
+                  const expectedTotal = svcList.reduce((s, x) => s + (coveredNow.has(x.id) ? 0 : x.price), 0)
+                  const total = booking.custom_price ?? expectedTotal
                   if (svcList.length === 0) return null
-                  const priceEdited = booking.custom_price != null && booking.custom_price !== calcTotal
+                  const priceEdited = pkgsReady && booking.custom_price != null && booking.custom_price !== expectedTotal
                   return (
                     <div className="flex justify-between items-center mt-2 pt-2 border-t border-zinc-200">
                       <p className="text-xs font-semibold text-zinc-600">
@@ -370,7 +399,7 @@ export default function BookingDetailPage() {
                   )
                 })()}
                 {booking.dp_amount > 0 && (() => {
-                  const remaining = totalPrice - booking.dp_amount
+                  const remaining = Math.max(totalPrice - booking.dp_amount, 0)
                   return (
                     <div className="mt-2 pt-2 border-t border-zinc-200 space-y-1">
                       <div className="flex justify-between items-center">
@@ -473,7 +502,7 @@ export default function BookingDetailPage() {
             </button>
           )}
 
-          {booking.dp_amount > 0 && booking.status !== 'completed' && booking.status !== 'cancelled' && (
+          {booking.dp_amount > 0 && totalPrice > booking.dp_amount && booking.status !== 'completed' && booking.status !== 'cancelled' && (
             <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/70">
               <svg className="w-5 h-5 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -481,7 +510,7 @@ export default function BookingDetailPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-bold text-amber-800">Tagih sisa pembayaran</p>
                 <p className="text-[12.5px] text-amber-700 mt-0.5 tnum">
-                  {formatPrice(totalPrice - booking.dp_amount)} belum dibayar
+                  {formatPrice(Math.max(totalPrice - booking.dp_amount, 0))} belum dibayar
                 </p>
               </div>
             </div>

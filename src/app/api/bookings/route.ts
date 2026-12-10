@@ -159,6 +159,15 @@ export async function POST(req: NextRequest) {
   const { linked_package_id } = body
   const packageIds = parsePackageIds(body) ?? []
 
+  // A down payment is part of the total, so it can't be negative or exceed it
+  const dp = Number(dp_amount ?? 0)
+  if (!Number.isFinite(dp) || dp < 0) {
+    return NextResponse.json({ error: 'DP tidak valid' }, { status: 400 })
+  }
+  if (custom_price != null && dp > Number(custom_price)) {
+    return NextResponse.json({ error: 'DP tidak boleh lebih besar dari total' }, { status: 400 })
+  }
+
   try {
     // The booking and the session taken from each package it uses are saved
     // together: either all of it is saved or none of it.

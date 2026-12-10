@@ -66,6 +66,7 @@ function NewBookingForm() {
   const [buyPriceRaw, setBuyPriceRaw] = useState('')
   const [buyNotes, setBuyNotes] = useState('')
   const [buyingSaving, setBuyingSaving] = useState(false)
+  const [buyError, setBuyError] = useState('')
   const [newlyBoughtPackageIds, setNewlyBoughtPackageIds] = useState<string[]>([])
 
   // price override
@@ -220,6 +221,7 @@ function NewBookingForm() {
     setBuyPackageId('')
     setBuyPriceRaw('')
     setBuyNotes('')
+    setBuyError('')
     setShowBuyPackage(true)
   }
 
@@ -231,6 +233,7 @@ function NewBookingForm() {
   async function handleBuyPackage() {
     if (!buyPackageId || !customerId) return
     setBuyingSaving(true)
+    setBuyError('')
     const res = await fetch('/api/customer-packages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -246,6 +249,9 @@ function NewBookingForm() {
       setCustomerPackages(prev => [...prev, newPkg])
       setNewlyBoughtPackageIds(prev => [...prev, newPkg.id])
       setShowBuyPackage(false)
+    } else {
+      const data = await res.json().catch(() => null)
+      setBuyError(data?.error ?? 'Gagal menyimpan paket. Coba lagi.')
     }
     setBuyingSaving(false)
   }
@@ -314,7 +320,8 @@ function NewBookingForm() {
         duration_minutes: scheduleNow ? calcDuration(time, endTime) : null,
         notes,
         custom_price: displayTotal,
-        dp_amount: hasDp && Number(dpRaw) > 0 ? Number(dpRaw) : 0,
+        // A DP can't be more than the total (which may have been lowered after typing it)
+        dp_amount: hasDp ? Math.min(Number(dpRaw) || 0, displayTotal) : 0,
         customer_package_ids: usePackageIds,
         // The DB only links one package purchase per booking — if more than
         // one was bought this session, the rest still exist as their own
@@ -705,8 +712,8 @@ function NewBookingForm() {
             )}
           </div>
 
-          {/* Down Payment */}
-          {serviceIds.length > 0 && (
+          {/* Down Payment — only when there is something to pay */}
+          {serviceIds.length > 0 && displayTotal > 0 && (
             <div>
               <button
                 type="button"
@@ -732,7 +739,11 @@ function NewBookingForm() {
                       type="text"
                       inputMode="numeric"
                       value={dpRaw ? formatPriceInput(dpRaw) : ''}
-                      onChange={e => setDpRaw(e.target.value.replace(/\D/g, ''))}
+                      onChange={e => {
+                        const digits = e.target.value.replace(/\D/g, '')
+                        // Never more than the total
+                        setDpRaw(digits && Number(digits) > displayTotal ? String(displayTotal) : digits)
+                      }}
                       className="field pl-10"
                       placeholder="500.000"
                       autoFocus
@@ -741,7 +752,7 @@ function NewBookingForm() {
                   {Number(dpRaw) > 0 && (
                     <div className="flex justify-between items-center px-1">
                       <span className="text-xs text-zinc-500">Sisa pembayaran saat selesai</span>
-                      <span className="text-xs font-bold text-amber-600 tnum">{formatPrice(displayTotal - Number(dpRaw))}</span>
+                      <span className="text-xs font-bold text-amber-600 tnum">{formatPrice(Math.max(displayTotal - Number(dpRaw), 0))}</span>
                     </div>
                   )}
                 </div>
@@ -1011,12 +1022,15 @@ function NewBookingForm() {
               <div className="space-y-2">
                 {availablePackages.map(pkg => {
                   const selected = buyPackageId === pkg.id
+                  // A package with no service can't be sold: it wouldn't know what it pays for
+                  const noService = !pkg.service_id
                   return (
                     <button
                       key={pkg.id}
                       type="button"
                       onClick={() => selectBuyPackage(pkg)}
-                      className="w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-colors"
+                      disabled={noService}
+                      className="w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-colors disabled:opacity-50"
                       style={{ borderColor: selected ? '#A9C6FA' : '#E4E4E7', background: selected ? '#D6E6FF' : '#fff' }}
                     >
                       <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0"
@@ -1025,7 +1039,11 @@ function NewBookingForm() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-zinc-900">{pkg.name}</p>
-                        <p className="text-xs text-zinc-500">{pkg.service?.name ?? 'Umum'} · {pkg.sessions}x sesi</p>
+                        {noService ? (
+                          <p className="text-xs text-amber-600">Belum ada layanan. Isi dulu di Layanan → Paket → Edit</p>
+                        ) : (
+                          <p className="text-xs text-zinc-500">{pkg.service?.name} · {pkg.sessions}x sesi</p>
+                        )}
                       </div>
                       <span className="text-sm font-semibold text-zinc-900 tnum">
                         {formatPrice(pkg.price)}
@@ -1066,6 +1084,8 @@ function NewBookingForm() {
                 </div>
               </>
             )}
+
+            {buyError && <p className="text-sm text-red-500">{buyError}</p>}
 
             <button
               type="button"

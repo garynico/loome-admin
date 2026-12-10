@@ -75,6 +75,13 @@ export async function POST(req: NextRequest) {
   if (!pkg) {
     return NextResponse.json({ error: 'Package not found' }, { status: 404 })
   }
+  // A package covers exactly one service; without it a purchase can't tell what it pays for
+  if (!pkg.service_id) {
+    return NextResponse.json(
+      { error: 'Paket ini belum punya layanan. Isi dulu di Layanan → Paket → Edit.' },
+      { status: 400 },
+    )
+  }
 
   try {
     const data = await change(

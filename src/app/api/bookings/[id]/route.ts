@@ -17,10 +17,19 @@ const withCustomerAndService = (alias: string) =>
      ${embed('customers', `${alias}.customer_id`)} as customer,
      ${embed('services', `${alias}.service_id`)} as service`
 
-type Current = { status: string; customer_package_id: string | null; customer_package_ids: string[] | null }
+type Current = {
+  status: string
+  customer_package_id: string | null
+  customer_package_ids: string[] | null
+  custom_price: number | null
+  dp_amount: number | null
+}
 
 function currentBooking(id: string) {
-  return row<Current>('select status, customer_package_id, customer_package_ids from bookings where id = $1', [id])
+  return row<Current>(
+    'select status, customer_package_id, customer_package_ids, custom_price, dp_amount from bookings where id = $1',
+    [id],
+  )
 }
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -67,6 +76,22 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // Booking as it was before this update
     const current = await currentBooking(params.id)
     if (!current) return notFound('Pesanan')
+
+    // A down payment is part of the total: it can't be negative or exceed it,
+    // whether the DP is raised or the total is lowered below the DP received.
+    if (custom_price !== undefined || dp_amount !== undefined) {
+      const price = custom_price !== undefined ? custom_price : current.custom_price
+      const dp = Number((dp_amount !== undefined ? dp_amount : current.dp_amount) ?? 0)
+      if (!Number.isFinite(dp) || dp < 0) {
+        return NextResponse.json({ error: 'DP tidak valid' }, { status: 400 })
+      }
+      if (price != null && dp > Number(price)) {
+        const error = dp_amount !== undefined
+          ? 'DP tidak boleh lebih besar dari total'
+          : `Total tidak boleh di bawah DP yang sudah diterima (Rp ${dp.toLocaleString('id-ID')})`
+        return NextResponse.json({ error }, { status: 400 })
+      }
+    }
 
     // Package sessions: a non-cancelled booking holds one session on each of
     // its packages; compare what it held before vs after this update and
